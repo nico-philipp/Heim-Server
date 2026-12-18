@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using System.Text;
 using Schuldenbuch.Core.Interfaces;
 using Schuldenbuch.Core.Services;
-using Server.Database;
-using Microsoft.EntityFrameworkCore;
+using System.Text;
+using System.Text.Json;
+using System.Threading.RateLimiting;
 
 
 var baseDir = AppDomain.CurrentDomain.BaseDirectory;
@@ -47,6 +49,62 @@ builder.Services.AddControllers(); // Füge die Controller-Services hinzu
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+builder.Services.AddRateLimiter(options =>
+{
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.StatusCode = 429;
+        context.HttpContext.Response.ContentType = "application/json";
+
+        int? retrySeconds = null;
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            retrySeconds = (int)retryAfter.TotalSeconds;
+            context.HttpContext.Response.Headers["Retry-After"] = retrySeconds.ToString();
+        }
+
+        var body = JsonSerializer.Serialize(new
+        {
+            detail = retrySeconds.HasValue
+                ? $"Zu viele Anfragen. Bitte warte noch {retrySeconds} Sekunden."
+                : "Zu viele Anfragen. Bitte versuch es später erneut."
+        });
+
+        await context.HttpContext.Response.WriteAsync(body, cancellationToken);
+    };
+
+    // Globaler Limiter für alle Endpoints, partitioniert nach IP (via Cloudflare-Header)
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
+    {
+        var ip = context.Request.Headers["CF-Connecting-IP"].FirstOrDefault()
+                 ?? context.Connection.RemoteIpAddress?.ToString()
+                 ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 100,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        });
+    });
+
+    // Strikte Policy speziell für Login
+    options.AddPolicy("LoginPolicy", context =>
+    {
+        var ip = context.Request.Headers["CF-Connecting-IP"].FirstOrDefault()
+                 ?? context.Connection.RemoteIpAddress?.ToString()
+                 ?? "unknown";
+
+        return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 5,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        });
+    });
+
+    options.RejectionStatusCode = 429;
+});
 
 builder.WebHost.ConfigureKestrel(options =>
 {
@@ -157,7 +215,7 @@ app.UseCors("AllowPWA");
 app.UseAuthentication();
 app.UseAuthorization();
 
-
+app.UseRateLimiter();  
 // 5. API-Controller (Aus der IF-Bedingung befreit, damit sie immer greifen)
 app.MapControllers();
 

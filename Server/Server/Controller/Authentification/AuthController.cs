@@ -8,6 +8,7 @@
  */
 
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Schuldenbuch.Core.DTOs.AuthentificationDtos;
 using Schuldenbuch.Core.Interfaces;
 using Schuldenbuch.Core.Services;
@@ -43,6 +44,7 @@ namespace Server.Controller.Authentification
         }
 
         [HttpPost("login")]
+        [EnableRateLimiting("LoginPolicy")]
         public async Task<IActionResult> Login([FromBody] LoginRegisterRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
