@@ -37,6 +37,19 @@ namespace Server.Database
             return await _context.Persons.FindAsync(id);
         }
 
+        public async Task<PersonEntity?> GetOwnedPersonAsync(int id, int userId)
+        {
+            return await _context.Persons
+                .FirstOrDefaultAsync(p => p.Id == id && p.UserId == userId);
+        }
+
+        public async Task<DebtEntity?> GetOwnedDebtAsync(int id, int userId)
+        {
+            return await _context.Debts
+                .Include(d => d.Person)
+                .FirstOrDefaultAsync(d => d.Id == id && d.Person!.UserId == userId);
+        }
+
         public async Task<List<DebtEntity>> GetDebtsForPersonAsync(int personId)                 // Methode zum Abrufen aller Schulden einer Person anhand ihrer ID aus der Datenbank
         {
             return await _context.Debts.Where(d => d.PersonId == personId).ToListAsync();
