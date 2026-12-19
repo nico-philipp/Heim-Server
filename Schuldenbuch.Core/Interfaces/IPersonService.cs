@@ -1,11 +1,4 @@
-﻿// /*
-//  * Copyright (c) 2025 Nico Philipp * Datei: IPersonService.cs
-//  */
-
 using Schuldenbuch.Core.DTOs.PersonDtos;
-using System;
-using System.Collections.Generic;
-using System.Text;
 
 namespace Schuldenbuch.Core.Interfaces
 {
@@ -13,10 +6,10 @@ namespace Schuldenbuch.Core.Interfaces
     {
         Task<AddPersonResultDto> AddPersonAsync(AddPersonDto dto, int userId);
 
-        Task<DeletePersonResultDto> DeletePersonAsync(int id);
+        Task<DeletePersonResultDto> DeletePersonAsync(int id, int userId);
 
-        Task<GetPersonResultDto?> GetPersonAsync(int id);
+        Task<GetPersonResultDto?> GetPersonAsync(int id, int userId);
 
-        Task<List<PersonListItemDto>> GetAllPersonsAsync(int userID);
+        Task<List<PersonListItemDto>> GetAllPersonsAsync(int userId);
     }
 }
