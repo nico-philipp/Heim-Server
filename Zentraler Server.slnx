@@ -5,4 +5,5 @@
   <Folder Name="/01_Schuldenbuch/">
     <Project Path="Schuldenbuch.Core/Schuldenbuch.Core.csproj" />
   </Folder>
+  <Project Path="Schuldenbuch.Tests/Schuldenbuch.Tests.csproj" />
 </Solution>
