@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using System.Globalization;
 using Schuldenbuch.Core.Interfaces;
 using Schuldenbuch.Core.DTOs.DebtDtos;
@@ -14,28 +18,25 @@ namespace Schuldenbuch.Core.Services
         }
 
 
-        public async Task<AddDebtStatusDto> AddDebtAsync(AddDebtDto dto)
+        public async Task<AddDebtStatusDto> AddDebtAsync(AddDebtDto dto, int userId)
         {
-            
             if (string.IsNullOrWhiteSpace(dto.Amount))
+            {
+                return new AddDebtStatusDto
                 {
-                    return new AddDebtStatusDto
-                    {
-                        Status = DebtStatus.ValidationError,
-                        Message = "Betrag darf nicht leer sein."
-                    };
-                }
-
-            
+                    Status = DebtStatus.ValidationError,
+                    Message = "Betrag darf nicht leer sein."
+                };
+            }
 
             if (string.IsNullOrWhiteSpace(dto.Description))
+            {
+                return new AddDebtStatusDto
                 {
-                    return new AddDebtStatusDto
-                    {
-                        Status = DebtStatus.ValidationError,
-                        Message = "Beschreibung darf nicht leer sein."
-                    };
-                }
+                    Status = DebtStatus.ValidationError,
+                    Message = "Beschreibung darf nicht leer sein."
+                };
+            }
 
             if (!decimal.TryParse(dto.Amount, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal parsedAmount))
             {
@@ -46,7 +47,7 @@ namespace Schuldenbuch.Core.Services
                 };
             }
 
-            if (parsedAmount <= 0)  // ← HIER!
+            if (parsedAmount <= 0)
             {
                 return new AddDebtStatusDto
                 {
@@ -57,9 +58,8 @@ namespace Schuldenbuch.Core.Services
 
             try
             {
-                var person = await _db.GetPersonAsync(dto.PersonId);
-
-                
+                // Nur Personen des eingeloggten Users kommen in Frage
+                var person = await _db.GetOwnedPersonAsync(dto.PersonId, userId);
 
                 if (person == null)
                 {
@@ -70,9 +70,9 @@ namespace Schuldenbuch.Core.Services
                     };
                 }
 
-                var debt = new Entities.DebtEntity
+                var debt = new Schuldenbuch.Core.Entities.DebtEntity
                 {
-                    PersonId = dto.PersonId,
+                    PersonId = person.Id,
                     Person = person,
                     Amount = parsedAmount,
                     Reason = dto.Description,
@@ -82,7 +82,7 @@ namespace Schuldenbuch.Core.Services
 
                 await _db.AddDebtAsync(debt);
 
-                return new AddDebtStatusDto()
+                return new AddDebtStatusDto
                 {
                     Status = DebtStatus.Success,
                     Message = $"Schulden mit ID {debt.Id} gespeichert."
@@ -90,45 +90,38 @@ namespace Schuldenbuch.Core.Services
             }
             catch (Exception ex)
             {
-                // Hier könnte optionales Logging stattfinden
-                // _logger.LogError(ex, "Fehler beim Hinzufügen einer Schuld für Person {PersonId}", dto.PersonId);
-    
-                return new AddDebtStatusDto
-                {
-                    Status = DebtStatus.IdNotFound,
-                    Message = "Fehler beim Speichern der Schuld. Bitte versuchen Sie es später erneut."
-                };
+                // Echte Fehler nicht als "nicht gefunden" maskieren, sondern an den Controller weiterreichen (500)
+                Console.Error.WriteLine($"Fehler in AddDebtAsync: {ex.Message}");
+                throw;
             }
         }
 
 
-        public async Task<DeleteDebtResultDto> DeleteDebtAsync(int id)
+        public async Task<DeleteDebtResultDto> DeleteDebtAsync(int id, int userId)
         {
-            var Debt = await _db.GetDebtAsync(id);
+            var debt = await _db.GetOwnedDebtAsync(id, userId);
 
-            if (Debt == null)
+            if (debt == null)
             {
-                return new DeleteDebtResultDto()
+                return new DeleteDebtResultDto
                 {
-                    Status = DTOs.DebtDtos.DeleteStatus.NotFound,
-                    Message = $"Keine Schuld mit der Id {id} in der Datenbank"
+                    Status = DeleteStatus.NotFound,
+                    Message = $"Keine Schuld mit der Id {id} gefunden."
                 };
             }
 
             await _db.DeleteDebtAsync(id);
 
-            return new DeleteDebtResultDto()
+            return new DeleteDebtResultDto
             {
-                Status = DTOs.DebtDtos.DeleteStatus.Success,
+                Status = DeleteStatus.Success,
                 Message = "Löschung erfolgreich"
             };
-
         }
 
 
-        public async Task<UpdateDebtResultDto> UpdateDebtAsync(int id, string amount)
+        public async Task<UpdateDebtResultDto> UpdateDebtAsync(int id, string amount, int userId)
         {
-
             if (string.IsNullOrWhiteSpace(amount))
             {
                 return new UpdateDebtResultDto
@@ -147,27 +140,24 @@ namespace Schuldenbuch.Core.Services
                 };
             }
 
-            var debt = await _db.GetDebtAsync(id);
+            var debt = await _db.GetOwnedDebtAsync(id, userId);
 
             if (debt == null)
             {
-                // Abfangen, statt abstürzen!
                 return new UpdateDebtResultDto
                 {
                     Status = UpdateStatus.Failed,
-                    Message = "Die zu aktualisierende Schuld wurde in der Datenbank nicht gefunden."
+                    Message = "Die zu aktualisierende Schuld wurde nicht gefunden."
                 };
             }
-
 
             decimal newAmount = debt.Amount + parsedAmount;
 
             if (newAmount <= 0)
             {
-                
-                await DeleteDebtAsync(id);
+                await _db.DeleteDebtAsync(id);
 
-                return new UpdateDebtResultDto()
+                return new UpdateDebtResultDto
                 {
                     Id = id,
                     Amount = "0",
@@ -176,20 +166,16 @@ namespace Schuldenbuch.Core.Services
                 };
             }
 
-            else
+            debt.Amount = newAmount;
+            await _db.UpdateDebtAsync(debt);
+
+            return new UpdateDebtResultDto
             {
-                debt.Amount = newAmount;
-                await _db.UpdateDebtAsync(debt);
-                return new UpdateDebtResultDto()
-                {
-                    Id = id,
-                    Amount = debt.Amount.ToString(),
-                    Status = UpdateStatus.Success,
-                    Message = $"Schuld mit ID {id} erfolgreich aktualisiert."
-                };
-            }
-
-
+                Id = id,
+                Amount = debt.Amount.ToString(CultureInfo.InvariantCulture),
+                Status = UpdateStatus.Success,
+                Message = $"Schuld mit ID {id} erfolgreich aktualisiert."
+            };
         }
     }
 }

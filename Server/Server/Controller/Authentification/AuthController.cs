@@ -28,9 +28,15 @@ namespace Server.Controller.Authentification
             _tokenGenerator = tokenGenerator;
         }
 
+        // Registrierung ist geschlossen. Zum Anlegen neuer Accounts auf true setzen.
+        private const bool RegistrationEnabled = false;
+
         [HttpPost("register")]
         public async Task<IActionResult> Register([FromBody] LoginRegisterRequest request)
         {
+            if (!RegistrationEnabled)
+                return StatusCode(403, new {message = "Registrierung ist derzeit deaktiviert."});
+
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
                 return BadRequest(new {message = "Username und Passwort dürfen nicht leer sein."});
 

@@ -1,23 +1,14 @@
-/*
- * Copyright (c) 2026 Nico Philipp
- * Datum: 12.06.2026 22:13:23
- * Projekt: Server.Controller
- * Datei: DebtController
- *
- * Beschreibung: Controller für die Verwaltung von Schulden. Hier werden die Endpunkte definiert, um Schulden zu erstellen, zu löschen, zu aktualisieren und abzurufen.
- */
-
-using Microsoft.AspNetCore.Mvc;
-using Schuldenbuch.Core.Interfaces;
-using Schuldenbuch.Core.DTOs.DebtDtos;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Schuldenbuch.Core.DTOs.DebtDtos;
+using Schuldenbuch.Core.Extensions;
+using Schuldenbuch.Core.Interfaces;
 
 namespace Server.Controller.Schuldenbuch
 {
     [Authorize]
     [ApiController]
     [Route("api/Schuldenbuch/[controller]")]
-
     public class DebtController : ControllerBase
     {
         private readonly IDebtService _debtService;
@@ -26,57 +17,57 @@ namespace Server.Controller.Schuldenbuch
         {
             _debtService = debtService;
         }
+
         [HttpPost]
         public async Task<IActionResult> AddDebt([FromBody] AddDebtDto dto)
         {
-
-             try
+            try
             {
-                var result = await _debtService.AddDebtAsync(dto);
+                var userId = User.GetUserId();
+                var result = await _debtService.AddDebtAsync(dto, userId);
 
-                
-                return Ok(result);
+                return result.Status switch
+                {
+                    DebtStatus.Success => Ok(result),
+                    DebtStatus.ValidationError => BadRequest(result),
+                    DebtStatus.IdNotFound => NotFound(result),
+                    _ => StatusCode(500, "Unexpected error occurred.")
+                };
             }
             catch (Exception ex)
-{
-    // Fehler loggen für dich
-    Console.Error.WriteLine($"Fehler in AddDebt: {ex.Message}\n{ex.StackTrace}");
-    
-    // Aber dem Client nur generische Nachricht
-    return StatusCode(500, "Ein interner Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.");
-}
+            {
+                Console.Error.WriteLine($"Fehler in AddDebt: {ex.Message}\n{ex.StackTrace}");
+                return StatusCode(500, "Ein interner Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.");
+            }
         }
 
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteDebt(int id)
         {
-            var result = await _debtService.DeleteDebtAsync(id);
-            switch (result.Status)
+            var userId = User.GetUserId();
+            var result = await _debtService.DeleteDebtAsync(id, userId);
+
+            return result.Status switch
             {
-                case DeleteStatus.Success:
-                    return Ok(result);
-                case DeleteStatus.NotFound:
-                    return NotFound(result);
-                default:
-                    return StatusCode(500, "Unexpected error occurred.");
-            }
+                DeleteStatus.Success => Ok(result),
+                DeleteStatus.NotFound => NotFound(result),
+                _ => StatusCode(500, "Unexpected error occurred.")
+            };
         }
 
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateDebt(int id, [FromBody] UpdateDebtRequestDto request)
         {
-            var result = await _debtService.UpdateDebtAsync(id, request.Amount);
-            switch (result.Status)
+            var userId = User.GetUserId();
+            var result = await _debtService.UpdateDebtAsync(id, request.Amount, userId);
+
+            return result.Status switch
             {
-                case UpdateStatus.Success:
-                    return Ok(result);
-                case UpdateStatus.Failed:
-                    return BadRequest(result);
-                case UpdateStatus.ValidationError:
-                    return BadRequest(result);
-                default:
-                    return StatusCode(500, "Unexpected error occurred.");
-            }
+                UpdateStatus.Success => Ok(result),
+                UpdateStatus.Failed => NotFound(result),
+                UpdateStatus.ValidationError => BadRequest(result),
+                _ => StatusCode(500, "Unexpected error occurred.")
+            };
         }
     }
 }

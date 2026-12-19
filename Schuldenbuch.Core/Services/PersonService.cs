@@ -1,19 +1,11 @@
-// /*
-//  * Copyright (c) 2025 Nico Philipp * Datei: PersonService.cs
-//  */
-
 using System;
 using System.Collections.Generic;
-using System.ComponentModel.DataAnnotations.Schema;
-using System.Security.Cryptography.X509Certificates;
-using System.Text;
-using Schuldenbuch.Core.DTOs;
+using System.Linq;
+using System.Threading.Tasks;
+using Schuldenbuch.Core.Entities;
 using Schuldenbuch.Core.Interfaces;
 using Schuldenbuch.Core.DTOs.PersonDtos;
 using Schuldenbuch.Core.DTOs.DebtDtos;
-using System.ComponentModel;
-
-
 
 namespace Schuldenbuch.Core.Services
 {
@@ -29,45 +21,43 @@ namespace Schuldenbuch.Core.Services
 
         public async Task<AddPersonResultDto> AddPersonAsync(AddPersonDto dto, int userId)
         {
-            if(string.IsNullOrWhiteSpace(dto.Name))
+            if (string.IsNullOrWhiteSpace(dto.Name))
             {
-                return new AddPersonResultDto()
+                return new AddPersonResultDto
                 {
                     Status = AddPersonStatus.ValidationError,
                     Message = "Name darf nicht leer sein."
                 };
-            } 
+            }
 
-            if(string.IsNullOrWhiteSpace(dto.Street))
+            if (string.IsNullOrWhiteSpace(dto.Street))
             {
-                return new AddPersonResultDto()
+                return new AddPersonResultDto
                 {
                     Status = AddPersonStatus.ValidationError,
                     Message = "Straße darf nicht leer sein."
                 };
             }
 
-            if(string.IsNullOrWhiteSpace(dto.ZipCode))
+            if (string.IsNullOrWhiteSpace(dto.ZipCode))
             {
-                return new AddPersonResultDto()
+                return new AddPersonResultDto
                 {
                     Status = AddPersonStatus.ValidationError,
                     Message = "PLZ darf nicht leer sein."
                 };
             }
 
-            if(string.IsNullOrWhiteSpace(dto.City))
+            if (string.IsNullOrWhiteSpace(dto.City))
             {
-                return new AddPersonResultDto()
+                return new AddPersonResultDto
                 {
                     Status = AddPersonStatus.ValidationError,
                     Message = "Ort darf nicht leer sein."
                 };
             }
 
-
-
-            var person = new Entities.PersonEntity
+            var person = new PersonEntity
             {
                 Name = dto.Name,
                 Street = dto.Street,
@@ -78,7 +68,7 @@ namespace Schuldenbuch.Core.Services
 
             await _db.AddPersonAsync(person);
 
-            return new AddPersonResultDto()
+            return new AddPersonResultDto
             {
                 Status = AddPersonStatus.Success,
                 Id = person.Id,
@@ -86,42 +76,40 @@ namespace Schuldenbuch.Core.Services
             };
         }
 
-        public async Task<DeletePersonResultDto> DeletePersonAsync(int id)
+
+        public async Task<DeletePersonResultDto> DeletePersonAsync(int id, int userId)
         {
+            var person = await _db.GetOwnedPersonAsync(id, userId);
 
-            var person = await _db.GetPersonAsync(id);
-
-            if (person == null) 
+            if (person == null)
             {
-                return new DeletePersonResultDto()
+                return new DeletePersonResultDto
                 {
                     Status = DTOs.PersonDtos.DeleteStatus.NotFound,
-                    Message = $"Person mit ID {id} nicht in der Datenbank gefunden."
+                    Message = $"Person mit ID {id} nicht gefunden."
                 };
             }
 
             await _db.DeletePersonAsync(id);
 
-            return new DeletePersonResultDto()
+            return new DeletePersonResultDto
             {
                 Status = DTOs.PersonDtos.DeleteStatus.Success,
                 Message = $"Person {person.Name} gelöscht."
             };
-
         }
 
-        public async Task<GetPersonResultDto?> GetPersonAsync(int id)
+
+        public async Task<GetPersonResultDto?> GetPersonAsync(int id, int userId)
         {
+            var entity = await _db.GetOwnedPersonAsync(id, userId);
 
-            var Entity = await _db.GetPersonAsync(id);
-
-            if (Entity == null)
+            if (entity == null)
             {
                 return new GetPersonResultDto
                 {
                     Status = GetPersonStatus.NotFound,
-                    Message = $"Person mit ID {id} nicht in der Datenbank gefunden.",
-                    
+                    Message = $"Person mit ID {id} nicht gefunden."
                 };
             }
 
@@ -129,14 +117,14 @@ namespace Schuldenbuch.Core.Services
 
             decimal amount = debts.Sum(d => d.Amount);
 
-            var dto = new GetPersonDto()
+            var dto = new GetPersonDto
             {
-                Name = Entity.Name,
-                Street = Entity.Street,
-                ZipCode = Entity.ZipCode,
-                City = Entity.City,
+                Name = entity.Name,
+                Street = entity.Street,
+                ZipCode = entity.ZipCode,
+                City = entity.City,
                 Amount = amount,
-                Debts = debts.Select(d => new DebtListItemDto()
+                Debts = debts.Select(d => new DebtListItemDto
                 {
                     Id = d.Id,
                     PersonId = d.PersonId,
@@ -146,14 +134,14 @@ namespace Schuldenbuch.Core.Services
                 }).ToList()
             };
 
-            return new GetPersonResultDto()
+            return new GetPersonResultDto
             {
                 Status = GetPersonStatus.Success,
                 Message = "Gefunden",
                 Person = dto
             };
-
         }
+
 
         public async Task<List<PersonListItemDto>> GetAllPersonsAsync(int userId)
         {
@@ -168,9 +156,5 @@ namespace Schuldenbuch.Core.Services
                 City = p.City
             }).ToList();
         }
-
-
-
-
     }
 }

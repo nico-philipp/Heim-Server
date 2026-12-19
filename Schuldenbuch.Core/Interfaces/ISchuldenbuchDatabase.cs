@@ -10,6 +10,7 @@ namespace Schuldenbuch.Core.Interfaces
         // Personen-Operationen
         Task AddPersonAsync(PersonEntity person);
         Task<PersonEntity?> GetPersonAsync(int id);
+        Task<PersonEntity?> GetOwnedPersonAsync(int id, int userId);
         Task<List<PersonEntity>> GetAllPersonsAsync(int userId);
         Task DeletePersonAsync(int personId);
 
@@ -18,12 +19,13 @@ namespace Schuldenbuch.Core.Interfaces
         Task AddDebtAsync(DebtEntity debt);
         Task<List<DebtEntity>> GetDebtsForPersonAsync(int personId);
         Task<DebtEntity?> GetDebtAsync(int id);
+        Task<DebtEntity?> GetOwnedDebtAsync(int id, int userId);
         Task DeleteDebtAsync(int id);
 
         Task UpdateDebtAsync(DebtEntity debt);
 
         // User-Operationen
-        Task<UserEntity> GetUserByUsernameAsync(string userName);
+        Task<UserEntity?> GetUserByUsernameAsync(string userName);
         Task AddUserAsync(UserEntity user);
     }
 }

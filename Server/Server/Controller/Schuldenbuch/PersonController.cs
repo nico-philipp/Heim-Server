@@ -21,10 +21,7 @@ namespace Server.Controller.Schuldenbuch
         [HttpPost]
         public async Task<IActionResult> AddPerson([FromBody] AddPersonDto dto)
         {
-            // Hier holen wir die ID aus dem Token
             var userId = User.GetUserId();
-
-            // Die Methode im Service muss diesen userId-Parameter nun auch akzeptieren
             var result = await _personService.AddPersonAsync(dto, userId);
 
             return result.Status switch
@@ -39,8 +36,7 @@ namespace Server.Controller.Schuldenbuch
         public async Task<IActionResult> DeletePerson(int id)
         {
             var userId = User.GetUserId();
-            // Auch beim Löschen sollte sichergestellt sein, dass der User die Person auch besitzen darf
-            var result = await _personService.DeletePersonAsync(id);
+            var result = await _personService.DeletePersonAsync(id, userId);
 
             return result.Status switch
             {
@@ -54,11 +50,11 @@ namespace Server.Controller.Schuldenbuch
         public async Task<IActionResult> GetPerson(int id)
         {
             var userId = User.GetUserId();
-            var result = await _personService.GetPersonAsync(id);
+            var result = await _personService.GetPersonAsync(id, userId);
 
-            if (result == null)
+            if (result == null || result.Status == GetPersonStatus.NotFound)
             {
-                return NotFound();
+                return NotFound(result);
             }
 
             return Ok(result);
