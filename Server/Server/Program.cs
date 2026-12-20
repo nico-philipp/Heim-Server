@@ -49,6 +49,22 @@ builder.Services.AddControllers(); // Füge die Controller-Services hinzu
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// Client-IP für das Rate-Limit. Der CF-Connecting-IP-Header wird nur akzeptiert,
+// wenn die Verbindung vom lokalen cloudflared kommt (Loopback). Direkte Verbindungen
+// von außen könnten den Header sonst frei fälschen.
+static string GetClientIp(HttpContext context)
+{
+    var remote = context.Connection.RemoteIpAddress;
+
+    if (remote != null && System.Net.IPAddress.IsLoopback(remote))
+    {
+        var cfIp = context.Request.Headers["CF-Connecting-IP"].FirstOrDefault();
+        if (!string.IsNullOrWhiteSpace(cfIp)) return cfIp;
+    }
+
+    return remote?.ToString() ?? "unknown";
+}
+
 builder.Services.AddRateLimiter(options =>
 {
     options.OnRejected = async (context, cancellationToken) =>
@@ -76,9 +92,7 @@ builder.Services.AddRateLimiter(options =>
     // Globaler Limiter für alle Endpoints, partitioniert nach IP (via Cloudflare-Header)
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
     {
-        var ip = context.Request.Headers["CF-Connecting-IP"].FirstOrDefault()
-                 ?? context.Connection.RemoteIpAddress?.ToString()
-                 ?? "unknown";
+        var ip = GetClientIp(context);
 
         return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
         {
@@ -91,9 +105,7 @@ builder.Services.AddRateLimiter(options =>
     // Strikte Policy speziell für Login
     options.AddPolicy("LoginPolicy", context =>
     {
-        var ip = context.Request.Headers["CF-Connecting-IP"].FirstOrDefault()
-                 ?? context.Connection.RemoteIpAddress?.ToString()
-                 ?? "unknown";
+        var ip = GetClientIp(context);
 
         return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
         {
