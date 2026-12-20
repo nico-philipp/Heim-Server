@@ -40,6 +40,16 @@ namespace Server.Controller.Authentification
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
                 return BadRequest(new {message = "Username und Passwort dürfen nicht leer sein."});
 
+            // Passwortregeln: mindestens 12 Zeichen, höchstens 128, nicht identisch mit dem Username
+            if (request.Password.Length < 12)
+                return BadRequest(new {message = "Das Passwort muss mindestens 12 Zeichen lang sein."});
+
+            if (request.Password.Length > 128)
+                return BadRequest(new {message = "Das Passwort darf höchstens 128 Zeichen lang sein."});
+
+            if (string.Equals(request.Password, request.Username, StringComparison.OrdinalIgnoreCase))
+                return BadRequest(new {message = "Das Passwort darf nicht dem Username entsprechen."});
+
             var user = await _authService.RegisterAsync(request.Username, request.Password);
 
             if (user == null)
