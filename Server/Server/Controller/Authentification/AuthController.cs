@@ -17,14 +17,14 @@ using Schuldenbuch.Core.Services;
 
 namespace Server.Controller.Authentification
 {
-    [ApiController]
-    [Route("api/[controller]")]
     public class ChangePasswordRequest
     {
         public string CurrentPassword { get; set; } = string.Empty;
         public string NewPassword { get; set; } = string.Empty;
     }
 
+    [ApiController]
+    [Route("api/[controller]")]
     public class AuthController : ControllerBase
     {
         private readonly IAuthService _authService;
