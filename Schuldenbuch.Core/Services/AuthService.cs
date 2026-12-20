@@ -50,6 +50,20 @@ namespace Schuldenbuch.Core.Services
             return user;
         }
 
+        // Passwort ändern: altes Passwort muss stimmen
+        public async Task<bool> ChangePasswordAsync(int userId, string currentPassword, string newPassword)
+        {
+            var user = await _db.GetUserByIdAsync(userId);
+            if (user == null) { return false; }
+
+            var check = _hasher.VerifyHashedPassword(user, user.PasswordHash, currentPassword);
+            if (check != PasswordVerificationResult.Success) { return false; }
+
+            user.PasswordHash = _hasher.HashPassword(user, newPassword);
+            await _db.UpdateUserAsync(user);
+            return true;
+        }
+
         //LogIn prüfen
         public async Task<UserEntity?> ValidateCredentialsAsync(string username, string password)
         {

@@ -23,5 +23,6 @@ namespace Schuldenbuch.Core.Interfaces
     {
         Task<UserEntity?> RegisterAsync(string username, string password);
         Task<UserEntity?> ValidateCredentialsAsync(string username, string password);
+        Task<bool> ChangePasswordAsync(int userId, string currentPassword, string newPassword);
     }
 }
