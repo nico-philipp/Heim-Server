@@ -81,6 +81,9 @@ namespace Server.Controller.Authentification
             if (request.NewPassword.Length > 128)
                 return BadRequest(new {message = "Das neue Passwort darf höchstens 128 Zeichen lang sein."});
 
+            if (request.NewPassword == request.CurrentPassword)
+                return BadRequest(new {message = "Das neue Passwort muss sich vom alten unterscheiden."});
+
             var userId = User.GetUserId();
             var ok = await _authService.ChangePasswordAsync(userId, request.CurrentPassword, request.NewPassword);
 

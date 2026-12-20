@@ -146,15 +146,24 @@ namespace Schuldenbuch.Core.Services
         public async Task<List<PersonListItemDto>> GetAllPersonsAsync(int userId)
         {
             var entities = await _db.GetAllPersonsAsync(userId);
+            var result = new List<PersonListItemDto>();
 
-            return entities.Select(p => new PersonListItemDto
+            foreach (var p in entities)
             {
-                Id = p.Id,
-                Name = p.Name,
-                Street = p.Street,
-                ZipCode = p.ZipCode,
-                City = p.City
-            }).ToList();
+                var debts = await _db.GetDebtsForPersonAsync(p.Id);
+
+                result.Add(new PersonListItemDto
+                {
+                    Id = p.Id,
+                    Name = p.Name,
+                    Street = p.Street,
+                    ZipCode = p.ZipCode,
+                    City = p.City,
+                    Amount = debts.Sum(d => d.Amount)
+                });
+            }
+
+            return result;
         }
     }
 }
