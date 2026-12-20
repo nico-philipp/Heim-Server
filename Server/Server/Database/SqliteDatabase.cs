@@ -108,6 +108,21 @@ namespace Server.Database
 
         }
 
+        public async Task<UserEntity?> GetUserByIdAsync(int id)
+        {
+            return await _context.Users.FindAsync(id);
+        }
+
+        public async Task UpdateUserAsync(UserEntity user)
+        {
+            var existing = await _context.Users.FindAsync(user.Id);
+            if (existing != null)
+            {
+                existing.PasswordHash = user.PasswordHash;
+                await _context.SaveChangesAsync();
+            }
+        }
+
         public async Task<UserEntity?> GetUserByUsernameAsync(string username) // Methode zum Abrufen des Users anhand des Usernamens
         {
             return await _context.Users.FirstOrDefaultAsync(x => x.Username == username);

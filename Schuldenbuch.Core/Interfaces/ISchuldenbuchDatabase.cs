@@ -26,6 +26,8 @@ namespace Schuldenbuch.Core.Interfaces
 
         // User-Operationen
         Task<UserEntity?> GetUserByUsernameAsync(string userName);
+        Task<UserEntity?> GetUserByIdAsync(int id);
+        Task UpdateUserAsync(UserEntity user);
         Task AddUserAsync(UserEntity user);
     }
 }
