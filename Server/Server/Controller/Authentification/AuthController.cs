@@ -19,7 +19,11 @@ namespace Server.Controller.Authentification
 {
     [ApiController]
     [Route("api/[controller]")]
-    public record ChangePasswordRequest(string CurrentPassword, string NewPassword);
+    public class ChangePasswordRequest
+    {
+        public string CurrentPassword { get; set; } = string.Empty;
+        public string NewPassword { get; set; } = string.Empty;
+    }
 
     public class AuthController : ControllerBase
     {
