@@ -28,6 +28,11 @@ namespace Schuldenbuch.Core.Interfaces
         Task<UserEntity?> GetUserByUsernameAsync(string userName);
         Task<UserEntity?> GetUserByIdAsync(int id);
         Task UpdateUserAsync(UserEntity user);
+                // Finanzen
+        Task AddFinanceEntryAsync(FinanceEntryEntity entry);
+        Task<List<FinanceEntryEntity>> GetFinanceEntriesAsync(int userId);
+        Task<FinanceEntryEntity?> GetOwnedFinanceEntryAsync(int id, int userId);
+        Task DeleteFinanceEntryAsync(int id);
         Task AddUserAsync(UserEntity user);
     }
 }

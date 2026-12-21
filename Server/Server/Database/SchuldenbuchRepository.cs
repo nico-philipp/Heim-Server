@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2026 Nico Philipp
  * Datum: 20.06.2026 02:25:13
  * Projekt: Server.Database
@@ -54,6 +54,35 @@ namespace Server.Database
             return await _context.Debts
                 .Include(d => d.Person)
                 .FirstOrDefaultAsync(d => d.Id == id && d.Person!.UserId == userId);
+        }
+
+                public async Task AddFinanceEntryAsync(FinanceEntryEntity entry)
+        {
+            await _context.FinanceEntries.AddAsync(entry);
+            await _context.SaveChangesAsync();
+        }
+
+        public async Task<List<FinanceEntryEntity>> GetFinanceEntriesAsync(int userId)
+        {
+            return await _context.FinanceEntries
+                .Where(f => f.UserId == userId)
+                .ToListAsync();
+        }
+
+        public async Task<FinanceEntryEntity?> GetOwnedFinanceEntryAsync(int id, int userId)
+        {
+            return await _context.FinanceEntries
+                .FirstOrDefaultAsync(f => f.Id == id && f.UserId == userId);
+        }
+
+        public async Task DeleteFinanceEntryAsync(int id)
+        {
+            var entry = await _context.FinanceEntries.FindAsync(id);
+            if (entry != null)
+            {
+                _context.FinanceEntries.Remove(entry);
+                await _context.SaveChangesAsync();
+            }
         }
 
         public async Task<List<DebtEntity>> GetDebtsForPersonAsync(int personId)                 // Methode zum Abrufen aller Schulden einer Person anhand ihrer ID aus der Datenbank
