@@ -235,7 +235,7 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseStatusCodePagesWithReExecute("/not-found");
+
 //app.UseHttpsRedirection();
 app.UseAntiforgery();
 app.MapStaticAssets();
@@ -251,6 +251,8 @@ if (app.Environment.IsDevelopment())
 app.UseCors("AllowPWA");
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.UseStatusCodePagesWithReExecute("/not-found");
 
 app.UseRateLimiter();  
 // 5. API-Controller (Aus der IF-Bedingung befreit, damit sie immer greifen)
