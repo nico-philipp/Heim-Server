@@ -54,6 +54,57 @@ namespace Server.Migrations
                     b.ToTable("Debts", "public");
                 });
 
+            modelBuilder.Entity("Schuldenbuch.Core.Entities.FinanceEntryEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<int>("PaymentDay")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Rate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<decimal?>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("FinanceEntries", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_FinanceEntries_PaymentDay", "\"PaymentDay\" BETWEEN 1 AND 31");
+                        });
+                });
+
             modelBuilder.Entity("Schuldenbuch.Core.Entities.PersonEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -118,6 +169,17 @@ namespace Server.Migrations
                         .IsRequired();
 
                     b.Navigation("Person");
+                });
+
+            modelBuilder.Entity("Schuldenbuch.Core.Entities.FinanceEntryEntity", b =>
+                {
+                    b.HasOne("Schuldenbuch.Core.Entities.UserEntity", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Schuldenbuch.Core.Entities.PersonEntity", b =>
