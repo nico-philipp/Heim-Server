@@ -168,6 +168,7 @@ builder.Services.AddScoped<Schuldenbuch.Core.Interfaces.ISchuldenbuchDatabase, S
 builder.Services.AddScoped<IPersonService, PersonService>();
 
 builder.Services.AddScoped<IDebtService, DebtService>();
+builder.Services.AddScoped<IFinanceService, FinanceService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 

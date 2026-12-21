@@ -1,4 +1,4 @@
-﻿// /*
+// /*
 //  * Copyright (c) 2025 Nico Philipp * Datei: SchuldenbuchContext.cs
 //  */
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +16,7 @@ namespace Server.Database
         public DbSet<PersonEntity> Persons { get; set; }
         public DbSet<DebtEntity> Debts { get; set; }
         public DbSet<UserEntity> Users { get; set; }
+        public DbSet<FinanceEntryEntity> FinanceEntries { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -32,6 +33,22 @@ namespace Server.Database
             modelBuilder.Entity<UserEntity>()
                 .ToTable("Users", "public"); // Explicitly set the table name and schema for UserEntity
 
+            modelBuilder.Entity<FinanceEntryEntity>()
+                .ToTable("FinanceEntries", "public");
+
+            // Geldbeträge mit fester Genauigkeit (2 Nachkommastellen)
+            modelBuilder.Entity<FinanceEntryEntity>()
+                .Property(f => f.Rate)
+                .HasPrecision(18, 2);
+
+            modelBuilder.Entity<FinanceEntryEntity>()
+                .Property(f => f.TotalAmount)
+                .HasPrecision(18, 2);
+
+            // Zahltag muss zwischen 1 und 31 liegen
+            modelBuilder.Entity<FinanceEntryEntity>()
+                .ToTable(t => t.HasCheckConstraint("CK_FinanceEntries_PaymentDay", "\"PaymentDay\" BETWEEN 1 AND 31"));
+
 
             // 3. Configure the relationships between entities
             // Configure the relationship between PersonEntity and UserEntity
@@ -40,6 +57,13 @@ namespace Server.Database
                 .WithMany(u => u.Persons)
                 .HasForeignKey(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade); // Optional: Specify delete behavior
+
+            // Configure the relationship between FinanceEntryEntity and UserEntity
+            modelBuilder.Entity<FinanceEntryEntity>()
+                .HasOne(f => f.User)
+                .WithMany()
+                .HasForeignKey(f => f.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             // Configure the relationship between DebtEntity and PersonEntity
             modelBuilder.Entity<DebtEntity>()
