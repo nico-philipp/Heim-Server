@@ -105,18 +105,32 @@ namespace Schuldenbuch.Core.Services
         private static FinanceEntryDto ToDto(FinanceEntryEntity e, DateOnly today)
         {
             decimal? remaining = null;
+            int? remainingPayments = null;
             DateOnly? nextDue = FinanceCalculator.NextDueDate(e.StartDate, e.PaymentDay, e.EndDate, today);
+            DateOnly? lastDue = null;
 
             if (e.Kind == FinanceKind.Schuld)
             {
                 int paid = FinanceCalculator.PaymentsBefore(e.StartDate, e.PaymentDay, e.EndDate, today);
                 remaining = FinanceCalculator.RemainingAmount(e.TotalAmount, e.Rate, paid);
+                remainingPayments = FinanceCalculator.RemainingPayments(remaining, e.Rate);
 
                 // Schuld ist beglichen: kein nächster Zahltag mehr
                 if (remaining == 0)
                 {
                     nextDue = null;
                 }
+
+                // Letzte Rate: nächster Zahltag plus offene Raten minus eins
+                if (nextDue.HasValue && remainingPayments.HasValue)
+                {
+                    lastDue = FinanceCalculator.DueAfterMonths(nextDue.Value, e.PaymentDay, remainingPayments.Value - 1);
+                }
+            }
+            else if (e.EndDate.HasValue)
+            {
+                // Dauerauftrag mit Enddatum: letzter Zahltag vor oder am Enddatum
+                lastDue = FinanceCalculator.LastDueOnOrBefore(e.PaymentDay, e.EndDate.Value);
             }
 
             return new FinanceEntryDto
@@ -131,7 +145,9 @@ namespace Schuldenbuch.Core.Services
                 EndDate = e.EndDate,
                 Note = e.Note,
                 NextDue = nextDue,
-                RemainingAmount = remaining
+                RemainingAmount = remaining,
+                RemainingPayments = remainingPayments,
+                LastDue = lastDue
             };
         }
     }

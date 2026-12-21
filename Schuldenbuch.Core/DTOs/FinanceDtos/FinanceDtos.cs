@@ -27,6 +27,8 @@ namespace Schuldenbuch.Core.DTOs.FinanceDtos
         public string? Note { get; set; }
         public DateOnly? NextDue { get; set; }
         public decimal? RemainingAmount { get; set; }
+        public int? RemainingPayments { get; set; }
+        public DateOnly? LastDue { get; set; }
     }
 
     public enum FinanceStatus
