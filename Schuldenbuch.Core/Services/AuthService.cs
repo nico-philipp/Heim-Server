@@ -60,6 +60,7 @@ namespace Schuldenbuch.Core.Services
             if (check != PasswordVerificationResult.Success) { return false; }
 
             user.PasswordHash = _hasher.HashPassword(user, newPassword);
+            user.TokenVersion++;
             await _db.UpdateUserAsync(user);
             return true;
         }

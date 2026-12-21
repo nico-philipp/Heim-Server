@@ -148,6 +148,7 @@ namespace Server.Database
             if (existing != null)
             {
                 existing.PasswordHash = user.PasswordHash;
+                existing.TokenVersion = user.TokenVersion;
                 await _context.SaveChangesAsync();
             }
         }

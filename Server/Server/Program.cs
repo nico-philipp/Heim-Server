@@ -198,6 +198,30 @@ builder.Services.AddAuthentication(options =>
         ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
     };
+
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var userIdClaim = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            var versionClaim = context.Principal?.FindFirst("tv")?.Value;
+
+            if (!int.TryParse(userIdClaim, out var userId) || versionClaim == null)
+            {
+                context.Fail("Ungültiges Token.");
+                return;
+            }
+
+            var db = context.HttpContext.RequestServices.GetRequiredService<Server.Database.SchuldenbuchContext>();
+            var user = await db.Users.FindAsync(userId);
+
+            // Ungültig, wenn der User nicht mehr existiert oder die Versionsnummer nicht mehr passt
+            if (user == null || user.TokenVersion.ToString() != versionClaim)
+            {
+                context.Fail("Token wurde widerrufen.");
+            }
+        }
+    };
 });
 
 builder.Services.AddAuthorization();

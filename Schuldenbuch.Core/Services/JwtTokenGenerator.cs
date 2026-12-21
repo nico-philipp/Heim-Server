@@ -41,7 +41,9 @@ namespace Schuldenbuch.Core.Services
             var claims = new[]
             {
                 new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
-                new Claim(ClaimTypes.Name, user.Username)
+                new Claim(ClaimTypes.Name, user.Username),
+                // Versionsnummer: Stimmt sie nach einer Passwort-Änderung nicht mehr, ist das Token ungültig
+                new Claim("tv", user.TokenVersion.ToString())
             };
 
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_secret));
