@@ -58,6 +58,11 @@ namespace Server.Database
                 .HasForeignKey(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade); // Optional: Specify delete behavior
 
+// E-Mail eindeutig. Mehrere NULL-Werte sind in PostgreSQL erlaubt, Bestandsnutzer ohne Adresse bleiben möglich.
+modelBuilder.Entity<UserEntity>()
+                .HasIndex(u => u.Email)
+                .IsUnique();
+
             // Configure the relationship between FinanceEntryEntity and UserEntity
             modelBuilder.Entity<FinanceEntryEntity>()
                 .HasOne(f => f.User)
