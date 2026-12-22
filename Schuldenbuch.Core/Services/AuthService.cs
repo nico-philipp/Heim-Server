@@ -80,5 +80,29 @@ namespace Schuldenbuch.Core.Services
             var result = _hasher.VerifyHashedPassword(user, user.PasswordHash, password);
             return result == PasswordVerificationResult.Success ? user : null;
         }
+
+        public async Task<string?> ChangeEmailAsync(int userId, string currentPassword, string newEmail)
+{
+    var user = await _db.GetUserByIdAsync(userId);
+    if (user == null) return "Benutzer nicht gefunden.";
+
+    if (_hasher.VerifyHashedPassword(user, user.PasswordHash, currentPassword) != PasswordVerificationResult.Success)
+        return "Das aktuelle Passwort ist falsch.";
+
+    var normalizedEmail = newEmail.Trim().ToLowerInvariant();
+    var existing = await _db.GetUserByEmailAsync(normalizedEmail);
+    if (existing != null && existing.Id != userId)
+        return "Diese E-Mail-Adresse ist bereits registriert.";
+
+    user.Email = normalizedEmail;
+    await _db.UpdateUserAsync(user);
+    return null;
+}
+
+        public async Task<string?> GetEmailAsync(int userId)
+{
+    var user = await _db.GetUserByIdAsync(userId);
+    return user?.Email;
+}
     }
 }

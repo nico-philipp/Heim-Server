@@ -23,6 +23,12 @@ namespace Server.Controller.Authentification
         public string NewPassword { get; set; } = string.Empty;
     }
 
+    public class ChangeEmailRequest
+{
+    public string CurrentPassword { get; set; } = string.Empty;
+    public string NewEmail { get; set; } = string.Empty;
+}
+
     [ApiController]
     [Route("api/[controller]")]
     public class AuthController : ControllerBase
@@ -46,6 +52,33 @@ private static bool IsValidEmail(string? email) =>
     !string.IsNullOrWhiteSpace(email)
     && email.Length <= 254
     && System.Net.Mail.MailAddress.TryCreate(email.Trim(), out _);
+
+        [HttpPost("change-email")]
+[Authorize]
+[EnableRateLimiting("LoginPolicy")]
+public async Task<IActionResult> ChangeEmail([FromBody] ChangeEmailRequest request)
+{
+    if (!IsValidEmail(request.NewEmail))
+        return BadRequest(new {message = "Bitte gib eine gültige E-Mail-Adresse an."});
+
+    if (string.IsNullOrWhiteSpace(request.CurrentPassword))
+        return BadRequest(new {message = "Bitte gib dein aktuelles Passwort ein."});
+
+    var error = await _authService.ChangeEmailAsync(User.GetUserId(), request.CurrentPassword, request.NewEmail);
+
+    if (error != null)
+        return BadRequest(new {message = error});
+
+    return Ok(new {message = "E-Mail-Adresse wurde gespeichert."});
+}
+
+        [HttpGet("email")]
+        [Authorize]
+public async Task<IActionResult> GetEmail()
+{
+    var email = await _authService.GetEmailAsync(User.GetUserId());
+    return Ok(new {email});
+}
 
         [HttpPost("register")]
 [EnableRateLimiting("LoginPolicy")]
