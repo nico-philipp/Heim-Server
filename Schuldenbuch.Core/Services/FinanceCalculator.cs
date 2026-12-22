@@ -12,65 +12,72 @@ namespace Schuldenbuch.Core.Services
             return new DateOnly(year, month, day);
         }
 
-        // Nächster Zahltag ab heute. Ein Zahltag von heute gilt noch als offen.
-        // Liefert null, wenn das Enddatum schon überschritten ist.
-        public static DateOnly? NextDueDate(DateOnly start, int paymentDay, DateOnly? end, DateOnly today)
+        // Nächster Zahltag ab heute, in Schritten von intervalMonths Monaten ab dem Start.
+// Liefert null, wenn das Enddatum schon überschritten ist.
+public static DateOnly? NextDueDate(DateOnly start, int paymentDay, int intervalMonths, DateOnly? end, DateOnly today)
+{
+    int step = Math.Max(1, intervalMonths);
+    var cursor = new DateOnly(start.Year, start.Month, 1);
+    DateOnly candidate;
+
+    while (true)
+    {
+        candidate = DueInMonth(cursor.Year, cursor.Month, paymentDay);
+        if (candidate >= start && candidate >= today)
         {
-            var from = start > today ? start : today;
-            var candidate = DueInMonth(from.Year, from.Month, paymentDay);
+            break;
+        }
+        cursor = cursor.AddMonths(step);
+    }
 
-            if (candidate < from)
-            {
-                var nextMonth = from.AddMonths(1);
-                candidate = DueInMonth(nextMonth.Year, nextMonth.Month, paymentDay);
-            }
+    if (end.HasValue && candidate > end.Value)
+    {
+        return null;
+    }
 
-            if (end.HasValue && candidate > end.Value)
-            {
-                return null;
-            }
+    return candidate;
+}
 
-            return candidate;
+// Anzahl der Zahltage, die seit dem Beginn bereits vor heute liegen.
+public static int PaymentsBefore(DateOnly start, int paymentDay, int intervalMonths, DateOnly? end, DateOnly today)
+{
+    int step = Math.Max(1, intervalMonths);
+    int count = 0;
+    var cursor = new DateOnly(start.Year, start.Month, 1);
+
+    while (true)
+    {
+        var due = DueInMonth(cursor.Year, cursor.Month, paymentDay);
+
+        if (due >= today)
+        {
+            break;
         }
 
-        // Anzahl der Zahltage, die seit dem Beginn bereits vor heute liegen.
-        // Zählt nicht über das Enddatum hinaus.
-        public static int PaymentsBefore(DateOnly start, int paymentDay, DateOnly? end, DateOnly today)
+        if (end.HasValue && due > end.Value)
         {
-            int count = 0;
-            var cursor = new DateOnly(start.Year, start.Month, 1);
-
-            while (true)
-            {
-                var due = DueInMonth(cursor.Year, cursor.Month, paymentDay);
-
-                if (due >= today)
-                {
-                    break;
-                }
-
-                if (end.HasValue && due > end.Value)
-                {
-                    break;
-                }
-
-                if (due >= start)
-                {
-                    count++;
-                }
-
-                cursor = cursor.AddMonths(1);
-            }
-
-            return count;
+            break;
         }
 
-        // Zahltag, der eine bestimmte Anzahl Monate nach dem ersten Zahltag liegt
-        public static DateOnly DueAfterMonths(DateOnly first, int paymentDay, int monthsLater)
+        if (due >= start)
         {
-            var month = new DateOnly(first.Year, first.Month, 1).AddMonths(monthsLater);
-            return DueInMonth(month.Year, month.Month, paymentDay);
+            count++;
         }
+
+        cursor = cursor.AddMonths(step);
+    }
+
+    return count;
+}
+
+// Zahltag, der eine bestimmte Anzahl Zahlungsintervalle nach dem ersten liegt
+public static DateOnly DueAfterIntervals(DateOnly first, int paymentDay, int intervalMonths, int intervalsLater)
+{
+    int step = Math.Max(1, intervalMonths);
+    var month = new DateOnly(first.Year, first.Month, 1).AddMonths(intervalsLater * step);
+    return DueInMonth(month.Year, month.Month, paymentDay);
+}
+
 
         // Letzter Zahltag, der nicht nach dem Enddatum liegt
         public static DateOnly LastDueOnOrBefore(int paymentDay, DateOnly end)

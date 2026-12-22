@@ -10,6 +10,7 @@ namespace Schuldenbuch.Core.DTOs.FinanceDtos
         public decimal Rate { get; set; }
         public DateOnly StartDate { get; set; }            // erster Zahltag (bei laufenden Sachen: nächster Zahltag)
         public int PaymentDay { get; set; }                // 1 bis 31
+        public int IntervalMonths { get; set; } = 1;   // 1, 2, 3, 6 oder 12
         public DateOnly? EndDate { get; set; }
         public string? Note { get; set; }
     }
@@ -23,6 +24,7 @@ namespace Schuldenbuch.Core.DTOs.FinanceDtos
         public decimal Rate { get; set; }
         public DateOnly StartDate { get; set; }
         public int PaymentDay { get; set; }
+        public int IntervalMonths { get; set; }
         public DateOnly? EndDate { get; set; }
         public string? Note { get; set; }
         public DateOnly? NextDue { get; set; }

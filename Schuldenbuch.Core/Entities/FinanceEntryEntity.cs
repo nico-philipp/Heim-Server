@@ -30,6 +30,9 @@ namespace Schuldenbuch.Core.Entities
         // Tag im Monat, an dem gezahlt wird (1-31, in kurzen Monaten letzter Tag)
         public int PaymentDay { get; set; }
 
+        // Abstand zwischen zwei Zahlungen in Monaten (1 = monatlich, 2 = alle 2 Monate, ...)
+        public int IntervalMonths { get; set; } = 1;
+
         // Optional: letzter Zahltag
         public DateOnly? EndDate { get; set; }
 

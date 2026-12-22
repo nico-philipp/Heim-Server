@@ -29,6 +29,9 @@ namespace Schuldenbuch.Core.Services
             if (dto.PaymentDay < 1 || dto.PaymentDay > 31)
                 return Error("Der Zahltag muss zwischen 1 und 31 liegen.");
 
+            if (dto.IntervalMonths < 1 || dto.IntervalMonths > 12)
+                return Error("Das Intervall muss zwischen 1 und 12 Monaten liegen.");
+
             if (dto.EndDate.HasValue && dto.EndDate.Value < dto.StartDate)
                 return Error("Das Enddatum darf nicht vor dem Beginn liegen.");
 
@@ -44,6 +47,7 @@ namespace Schuldenbuch.Core.Services
                 Rate = dto.Rate,
                 StartDate = dto.StartDate,
                 PaymentDay = dto.PaymentDay,
+                IntervalMonths = dto.IntervalMonths,
                 EndDate = dto.EndDate,
                 Note = string.IsNullOrWhiteSpace(dto.Note) ? null : dto.Note.Trim(),
                 CreatedAt = DateTime.UtcNow
@@ -106,12 +110,12 @@ namespace Schuldenbuch.Core.Services
         {
             decimal? remaining = null;
             int? remainingPayments = null;
-            DateOnly? nextDue = FinanceCalculator.NextDueDate(e.StartDate, e.PaymentDay, e.EndDate, today);
+            DateOnly? nextDue = FinanceCalculator.NextDueDate(e.StartDate, e.PaymentDay, e.IntervalMonths, e.EndDate, today);
             DateOnly? lastDue = null;
 
             if (e.Kind == FinanceKind.Schuld)
             {
-                int paid = FinanceCalculator.PaymentsBefore(e.StartDate, e.PaymentDay, e.EndDate, today);
+                int paid = FinanceCalculator.PaymentsBefore(e.StartDate, e.PaymentDay, e.IntervalMonths, e.EndDate, today);
                 remaining = FinanceCalculator.RemainingAmount(e.TotalAmount, e.Rate, paid);
                 remainingPayments = FinanceCalculator.RemainingPayments(remaining, e.Rate);
 
@@ -124,7 +128,7 @@ namespace Schuldenbuch.Core.Services
                 // Letzte Rate: nächster Zahltag plus offene Raten minus eins
                 if (nextDue.HasValue && remainingPayments.HasValue)
                 {
-                    lastDue = FinanceCalculator.DueAfterMonths(nextDue.Value, e.PaymentDay, remainingPayments.Value - 1);
+                    lastDue = FinanceCalculator.DueAfterIntervals(nextDue.Value, e.PaymentDay, e.IntervalMonths, remainingPayments.Value - 1);
                 }
             }
             else if (e.EndDate.HasValue)
@@ -142,6 +146,7 @@ namespace Schuldenbuch.Core.Services
                 Rate = e.Rate,
                 StartDate = e.StartDate,
                 PaymentDay = e.PaymentDay,
+                IntervalMonths = e.IntervalMonths,
                 EndDate = e.EndDate,
                 Note = e.Note,
                 NextDue = nextDue,
