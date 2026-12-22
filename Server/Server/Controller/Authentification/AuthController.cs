@@ -37,7 +37,7 @@ namespace Server.Controller.Authentification
         }
 
         // Registrierung ist geschlossen. Zum Anlegen neuer Accounts auf true setzen.
-        private const bool RegistrationEnabled = false;
+        private const bool RegistrationEnabled = true;
 
         // Fassung der Datenschutzerklärung, der zugestimmt wird. Bei Änderungen hochzählen.
 private const string PrivacyVersion = "2026-12-22";
