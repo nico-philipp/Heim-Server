@@ -1,4 +1,4 @@
-﻿// /*
+// /*
 //  * Copyright (c) 2025 Nico Philipp * Datei: AuthDto.cs
 //  */
 
@@ -14,5 +14,6 @@
 namespace Schuldenbuch.Core.DTOs.AuthentificationDtos
 {
     public record LoginRegisterRequest(string Username, string Password);
+	public record RegisterRequest(string Username, string Password, string Email, bool ConsentAccepted);
     public record LoginResponse(string Token, int UserId, string Username);
 }

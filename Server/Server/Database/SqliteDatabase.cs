@@ -163,6 +163,11 @@ namespace Server.Database
             await _context.AddAsync(user);
             await _context.SaveChangesAsync();
         }
+
+        public async Task<UserEntity?> GetUserByEmailAsync(string email)
+{
+    return await _context.Users.FirstOrDefaultAsync(x => x.Email == email);
+}
     }
 }
 

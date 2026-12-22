@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Copyright (c) 2026 Nico Philipp
  * Datum: 09.07.2026 21:54:25
  * Projekt: Server.Controller
@@ -39,33 +39,48 @@ namespace Server.Controller.Authentification
         // Registrierung ist geschlossen. Zum Anlegen neuer Accounts auf true setzen.
         private const bool RegistrationEnabled = false;
 
+        // Fassung der Datenschutzerklärung, der zugestimmt wird. Bei Änderungen hochzählen.
+private const string PrivacyVersion = "2026-12-22";
+
+private static bool IsValidEmail(string? email) =>
+    !string.IsNullOrWhiteSpace(email)
+    && email.Length <= 254
+    && System.Net.Mail.MailAddress.TryCreate(email.Trim(), out _);
+
         [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] LoginRegisterRequest request)
-        {
-            if (!RegistrationEnabled)
-                return StatusCode(403, new {message = "Registrierung ist derzeit deaktiviert."});
+[EnableRateLimiting("LoginPolicy")]
+public async Task<IActionResult> Register([FromBody] RegisterRequest request)
+{
+    if (!RegistrationEnabled)
+        return StatusCode(403, new {message = "Registrierung ist derzeit deaktiviert."});
 
-            if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
-                return BadRequest(new {message = "Username und Passwort dürfen nicht leer sein."});
+    if (!request.ConsentAccepted)
+        return BadRequest(new {message = "Bitte stimme der Datenschutzerklärung zu."});
 
-            // Passwortregeln: mindestens 12 Zeichen, höchstens 128, nicht identisch mit dem Username
-            if (request.Password.Length < 12)
-                return BadRequest(new {message = "Das Passwort muss mindestens 12 Zeichen lang sein."});
+    if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+        return BadRequest(new {message = "Username und Passwort dürfen nicht leer sein."});
 
-            if (request.Password.Length > 128)
-                return BadRequest(new {message = "Das Passwort darf höchstens 128 Zeichen lang sein."});
+    if (!IsValidEmail(request.Email))
+        return BadRequest(new {message = "Bitte gib eine gültige E-Mail-Adresse an."});
 
-            if (string.Equals(request.Password, request.Username, StringComparison.OrdinalIgnoreCase))
-                return BadRequest(new {message = "Das Passwort darf nicht dem Username entsprechen."});
+    // Passwortregeln: mindestens 12 Zeichen, höchstens 128, nicht identisch mit dem Username
+    if (request.Password.Length < 12)
+        return BadRequest(new {message = "Das Passwort muss mindestens 12 Zeichen lang sein."});
 
-            var user = await _authService.RegisterAsync(request.Username, request.Password);
+    if (request.Password.Length > 128)
+        return BadRequest(new {message = "Das Passwort darf höchstens 128 Zeichen lang sein."});
 
-            if (user == null)
-                return Conflict(new {message = "Dieser Username ist bereits vergeben."});
+    if (string.Equals(request.Password, request.Username, StringComparison.OrdinalIgnoreCase))
+        return BadRequest(new {message = "Das Passwort darf nicht dem Username entsprechen."});
 
-            var token = _tokenGenerator.GenerateToken(user);
-            return Ok(new { token, user.Id, user.Username });
-        }
+    var result = await _authService.RegisterAsync(request.Username, request.Password, request.Email, PrivacyVersion);
+
+    if (result.User == null)
+        return Conflict(new {message = result.Error});
+
+    var token = _tokenGenerator.GenerateToken(result.User);
+    return Ok(new { token, result.User.Id, result.User.Username });
+}
 
         [HttpPost("change-password")]
         [Authorize]

@@ -1,4 +1,4 @@
-﻿// /*
+// /*
 //  * Copyright (c) 2025 Nico Philipp * Datei: AuthService.cs
 //  */
 
@@ -34,21 +34,27 @@ namespace Schuldenbuch.Core.Services
         }
 
         //Neuen User Registrieren
-        public async Task<UserEntity?> RegisterAsync(string username, string password)
-        {
-            var exists = await _db.GetUserByUsernameAsync(username); 
-            if (exists != null)
-            {
-                return null; 
-            }
+        public async Task<RegisterResult> RegisterAsync(string username, string password, string email, string privacyVersion)
+{
+    if (await _db.GetUserByUsernameAsync(username) != null)
+        return new RegisterResult(null, "Dieser Username ist bereits vergeben.");
 
-            var user = new UserEntity { Username = username };
-            user.PasswordHash = _hasher.HashPassword(user, password);
+    var normalizedEmail = email.Trim().ToLowerInvariant();
+    if (await _db.GetUserByEmailAsync(normalizedEmail) != null)
+        return new RegisterResult(null, "Diese E-Mail-Adresse ist bereits registriert.");
 
-            await _db.AddUserAsync(user);
+    var user = new UserEntity
+    {
+        Username = username,
+        Email = normalizedEmail,
+        ConsentAcceptedAt = DateTime.UtcNow,
+        PrivacyVersion = privacyVersion
+    };
+    user.PasswordHash = _hasher.HashPassword(user, password);
 
-            return user;
-        }
+    await _db.AddUserAsync(user);
+    return new RegisterResult(user, null);
+}
 
         // Passwort ändern: altes Passwort muss stimmen
         public async Task<bool> ChangePasswordAsync(int userId, string currentPassword, string newPassword)
