@@ -22,6 +22,7 @@ namespace Server.Controller.Authentification
 
     public class ForgotPasswordRequest
     {
+        public string Username { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
     }
 
@@ -106,7 +107,7 @@ namespace Server.Controller.Authentification
             var ok = await _authService.ChangePasswordAsync(User.GetUserId(), request.CurrentPassword, request.NewPassword);
 
             if (!ok)
-                return Unauthorized(new {message = "Das aktuelle Passwort ist falsch."});
+                return BadRequest(new {message = error});
 
             return Ok(new {message = "Passwort wurde geändert."});
         }
@@ -164,31 +165,30 @@ namespace Server.Controller.Authentification
             return Ok(new LoginResponse(token, user.Id, user.Username));
         }
 
-        // Antwort ist immer gleich, damit niemand herausfinden kann, welche Adressen registriert sind
         [HttpPost("forgot-password")]
-        [EnableRateLimiting("LoginPolicy")]
-        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
-        {
-            const string message = "Falls die Adresse bekannt ist, wurde eine E-Mail mit einem Einmal-Passwort verschickt.";
+[EnableRateLimiting("LoginPolicy")]
+public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
+{
+    const string message = "Falls Username und E-Mail zusammenpassen, wurde eine E-Mail mit einem Einmal-Passwort verschickt.";
 
-            if (!IsValidEmail(request.Email))
-                return Ok(new {message});
+    if (string.IsNullOrWhiteSpace(request.Username) || !IsValidEmail(request.Email))
+        return Ok(new {message});
 
-            var result = await _authService.CreateTemporaryPasswordAsync(request.Email);
+    var result = await _authService.CreateTemporaryPasswordAsync(request.Username, request.Email);
 
-            if (result != null)
-            {
-                var (email, tempPassword) = result.Value;
-                var body =
-                    "Hallo,\n\n" +
-                    $"dein Einmal-Passwort lautet: {tempPassword}\n\n" +
-                    "Es ist 30 Minuten gültig. Nach dem Login musst du direkt ein neues Passwort festlegen.\n\n" +
-                    "Falls du das nicht angefordert hast, kannst du diese Mail ignorieren.";
+    if (result != null)
+    {
+        var (email, tempPassword) = result.Value;
+        var body =
+            "Hallo,\n\n" +
+            $"dein Einmal-Passwort lautet: {tempPassword}\n\n" +
+            "Es ist 30 Minuten gültig. Nach dem Login musst du direkt ein neues Passwort festlegen.\n\n" +
+            "Falls du das nicht angefordert hast, kannst du diese Mail ignorieren.";
 
-                await _mailService.SendAsync(email, "Dein Einmal-Passwort", body);
-            }
+        await _mailService.SendAsync(email, "Dein Einmal-Passwort", body);
+    }
 
-            return Ok(new {message});
-        }
+    return Ok(new {message});
+}
     }
 }

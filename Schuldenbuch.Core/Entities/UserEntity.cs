@@ -5,6 +5,8 @@ namespace Schuldenbuch.Core.Entities
         public int Id { get; set; }
         public string Username { get; set; }
         public string PasswordHash { get; set; }
+        // Hash des Passworts vor dem Reset, damit das neue Passwort nicht das alte sein darf
+public string? PreviousPasswordHash { get; set; }
 
         // Wird bei jeder Passwort-Änderung erhöht. Alte Tokens mit der alten Nummer werden abgelehnt.
         public int TokenVersion { get; set; } = 0;

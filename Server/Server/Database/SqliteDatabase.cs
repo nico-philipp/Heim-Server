@@ -148,6 +148,7 @@ namespace Server.Database
     if (existing != null)
     {
         existing.PasswordHash = user.PasswordHash;
+        existing.PreviousPasswordHash = user.PreviousPasswordHash;
         existing.TokenVersion = user.TokenVersion;
         existing.Email = user.Email;
         existing.MustChangePassword = user.MustChangePassword;
