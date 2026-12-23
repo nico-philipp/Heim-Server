@@ -38,8 +38,6 @@ namespace Schuldenbuch.Core.Services
             return new RegisterResult(user, null);
         }
 
-        
-
         public async Task<UserEntity?> ValidateCredentialsAsync(string username, string password)
         {
             var user = await _db.GetUserByUsernameAsync(username);
@@ -73,7 +71,64 @@ namespace Schuldenbuch.Core.Services
             return user?.Email;
         }
 
-        Task<string?> ChangePasswordAsync(int userId, string currentPassword, string newPassword);
-Task<(string Email, string TempPassword)?> CreateTemporaryPasswordAsync(string username, string email);
+        // Passwort ändern. Gibt null bei Erfolg zurück, sonst die Fehlermeldung.
+        public async Task<string?> ChangePasswordAsync(int userId, string currentPassword, string newPassword)
+        {
+            var user = await _db.GetUserByIdAsync(userId);
+            if (user == null) return "Benutzer nicht gefunden.";
+
+            if (_hasher.VerifyHashedPassword(user, user.PasswordHash, currentPassword) != PasswordVerificationResult.Success)
+                return "Das aktuelle Passwort ist falsch.";
+
+            // Beim Reset darf das neue Passwort nicht dem bisherigen entsprechen
+            if (user.PreviousPasswordHash != null &&
+                _hasher.VerifyHashedPassword(user, user.PreviousPasswordHash, newPassword) == PasswordVerificationResult.Success)
+                return "Das neue Passwort darf nicht dem bisherigen Passwort entsprechen.";
+
+            user.PasswordHash = _hasher.HashPassword(user, newPassword);
+            user.PreviousPasswordHash = null;
+            user.TokenVersion++;
+            user.MustChangePassword = false;
+            user.PasswordResetExpires = null;
+            await _db.UpdateUserAsync(user);
+            return null;
+        }
+
+        // Einmal-Passwort erzeugen. Nur wenn Username und E-Mail zum selben Konto gehören.
+        public async Task<(string Email, string TempPassword)?> CreateTemporaryPasswordAsync(string username, string email)
+        {
+            var user = await _db.GetUserByUsernameAsync(username);
+            if (user == null || user.Email == null) return null;
+
+            if (!string.Equals(user.Email, email.Trim(), StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            // Den echten Hash nur beim ersten Reset merken, sonst würde das Einmal-Passwort als "alt" gelten
+            if (!user.MustChangePassword)
+            {
+                user.PreviousPasswordHash = user.PasswordHash;
+            }
+
+            var tempPassword = GenerateTemporaryPassword();
+            user.PasswordHash = _hasher.HashPassword(user, tempPassword);
+            user.MustChangePassword = true;
+            user.PasswordResetExpires = DateTime.UtcNow.AddMinutes(30);
+            user.TokenVersion++;
+
+            await _db.UpdateUserAsync(user);
+            return (user.Email, tempPassword);
+        }
+
+        // 16 Zeichen ohne leicht verwechselbare Zeichen (0/O, 1/l/I)
+        private static string GenerateTemporaryPassword()
+        {
+            const string alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+            var chars = new char[16];
+            for (int i = 0; i < chars.Length; i++)
+            {
+                chars[i] = alphabet[RandomNumberGenerator.GetInt32(alphabet.Length)];
+            }
+            return new string(chars);
+        }
     }
 }
