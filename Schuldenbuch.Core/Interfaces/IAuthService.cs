@@ -1,5 +1,4 @@
 using Schuldenbuch.Core.Entities;
-using System;
 
 namespace Schuldenbuch.Core.Interfaces
 {
@@ -12,5 +11,6 @@ namespace Schuldenbuch.Core.Interfaces
         Task<bool> ChangePasswordAsync(int userId, string currentPassword, string newPassword);
         Task<string?> ChangeEmailAsync(int userId, string currentPassword, string newEmail);
         Task<string?> GetEmailAsync(int userId);
+        Task<(string Email, string TempPassword)?> CreateTemporaryPasswordAsync(string email);
     }
 }

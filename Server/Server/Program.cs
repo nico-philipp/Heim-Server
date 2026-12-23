@@ -171,6 +171,7 @@ builder.Services.AddScoped<IDebtService, DebtService>();
 builder.Services.AddScoped<IFinanceService, FinanceService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+builder.Services.AddScoped<IMailService, MailService>();
 
 // ===== JWT AUTHENTICATION =====
 var jwtSecret = builder.Configuration["Jwt:Secret"];
@@ -203,6 +204,14 @@ builder.Services.AddAuthentication(options =>
     {
         OnTokenValidated = async context =>
         {
+            // Eingeschränktes Token (Einmal-Passwort): nur die Passwortänderung ist erlaubt
+var scope = context.Principal?.FindFirst("scope")?.Value;
+if (scope == "pwchange" &&
+    !context.HttpContext.Request.Path.Equals("/api/Auth/change-password", StringComparison.OrdinalIgnoreCase))
+{
+    context.Fail("Passwortänderung erforderlich.");
+    return;
+}
             var userIdClaim = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
             var versionClaim = context.Principal?.FindFirst("tv")?.Value;
 

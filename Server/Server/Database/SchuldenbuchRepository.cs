@@ -149,16 +149,18 @@ namespace Server.Database
         }
 
         public async Task UpdateUserAsync(UserEntity user)
-        {
-            var existing = await _context.Users.FindAsync(user.Id);
-            if (existing != null)
-            {
-                existing.PasswordHash = user.PasswordHash;
-                existing.Email = user.Email;
-                existing.TokenVersion = user.TokenVersion;
-                await _context.SaveChangesAsync();
-            }
-        }
+{
+    var existing = await _context.Users.FindAsync(user.Id);
+    if (existing != null)
+    {
+        existing.PasswordHash = user.PasswordHash;
+        existing.TokenVersion = user.TokenVersion;
+        existing.Email = user.Email;
+        existing.MustChangePassword = user.MustChangePassword;
+        existing.PasswordResetExpires = user.PasswordResetExpires;
+        await _context.SaveChangesAsync();
+    }
+}
 
         public async Task<UserEntity?> GetUserByUsernameAsync(string username) // Methode zum Abrufen des Users anhand des Usernamens
         {

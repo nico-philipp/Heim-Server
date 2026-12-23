@@ -1,12 +1,3 @@
-/*
- * Copyright (c) 2026 Nico Philipp
- * Datum: 09.07.2026 21:54:25
- * Projekt: Server.Controller
- * Datei: AuthController
- *
- * Beschreibung: Füge hier eine kurze Beschreibung hinzu, was diese Klasse tut.
- */
-
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -24,10 +15,15 @@ namespace Server.Controller.Authentification
     }
 
     public class ChangeEmailRequest
-{
-    public string CurrentPassword { get; set; } = string.Empty;
-    public string NewEmail { get; set; } = string.Empty;
-}
+    {
+        public string CurrentPassword { get; set; } = string.Empty;
+        public string NewEmail { get; set; } = string.Empty;
+    }
+
+    public class ForgotPasswordRequest
+    {
+        public string Email { get; set; } = string.Empty;
+    }
 
     [ApiController]
     [Route("api/[controller]")]
@@ -35,85 +31,60 @@ namespace Server.Controller.Authentification
     {
         private readonly IAuthService _authService;
         private readonly IJwtTokenGenerator _tokenGenerator;
+        private readonly IMailService _mailService;
 
-        public AuthController(IAuthService authService, IJwtTokenGenerator tokenGenerator)
+        public AuthController(IAuthService authService, IJwtTokenGenerator tokenGenerator, IMailService mailService)
         {
             _authService = authService;
             _tokenGenerator = tokenGenerator;
+            _mailService = mailService;
         }
 
-        // Registrierung ist geschlossen. Zum Anlegen neuer Accounts auf true setzen.
-        private const bool RegistrationEnabled = false;
+        // Registrierung. Auf false setzen, um neue Accounts zu sperren.
+        private const bool RegistrationEnabled = true;
 
         // Fassung der Datenschutzerklärung, der zugestimmt wird. Bei Änderungen hochzählen.
-private const string PrivacyVersion = "2026-12-22";
+        private const string PrivacyVersion = "2026-12-22";
 
-private static bool IsValidEmail(string? email) =>
-    !string.IsNullOrWhiteSpace(email)
-    && email.Length <= 254
-    && System.Net.Mail.MailAddress.TryCreate(email.Trim(), out _);
-
-        [HttpPost("change-email")]
-[Authorize]
-[EnableRateLimiting("LoginPolicy")]
-public async Task<IActionResult> ChangeEmail([FromBody] ChangeEmailRequest request)
-{
-    if (!IsValidEmail(request.NewEmail))
-        return BadRequest(new {message = "Bitte gib eine gültige E-Mail-Adresse an."});
-
-    if (string.IsNullOrWhiteSpace(request.CurrentPassword))
-        return BadRequest(new {message = "Bitte gib dein aktuelles Passwort ein."});
-
-    var error = await _authService.ChangeEmailAsync(User.GetUserId(), request.CurrentPassword, request.NewEmail);
-
-    if (error != null)
-        return BadRequest(new {message = error});
-
-    return Ok(new {message = "E-Mail-Adresse wurde gespeichert."});
-}
-
-        [HttpGet("email")]
-        [Authorize]
-public async Task<IActionResult> GetEmail()
-{
-    var email = await _authService.GetEmailAsync(User.GetUserId());
-    return Ok(new {email});
-}
+        private static bool IsValidEmail(string? email) =>
+            !string.IsNullOrWhiteSpace(email)
+            && email.Length <= 254
+            && System.Net.Mail.MailAddress.TryCreate(email.Trim(), out _);
 
         [HttpPost("register")]
-[EnableRateLimiting("LoginPolicy")]
-public async Task<IActionResult> Register([FromBody] RegisterRequest request)
-{
-    if (!RegistrationEnabled)
-        return StatusCode(403, new {message = "Registrierung ist derzeit deaktiviert."});
+        [EnableRateLimiting("LoginPolicy")]
+        public async Task<IActionResult> Register([FromBody] RegisterRequest request)
+        {
+            if (!RegistrationEnabled)
+                return StatusCode(403, new {message = "Registrierung ist derzeit deaktiviert."});
 
-    if (!request.ConsentAccepted)
-        return BadRequest(new {message = "Bitte stimme der Datenschutzerklärung zu."});
+            if (!request.ConsentAccepted)
+                return BadRequest(new {message = "Bitte stimme der Datenschutzerklärung zu."});
 
-    if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
-        return BadRequest(new {message = "Username und Passwort dürfen nicht leer sein."});
+            if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+                return BadRequest(new {message = "Username und Passwort dürfen nicht leer sein."});
 
-    if (!IsValidEmail(request.Email))
-        return BadRequest(new {message = "Bitte gib eine gültige E-Mail-Adresse an."});
+            if (!IsValidEmail(request.Email))
+                return BadRequest(new {message = "Bitte gib eine gültige E-Mail-Adresse an."});
 
-    // Passwortregeln: mindestens 12 Zeichen, höchstens 128, nicht identisch mit dem Username
-    if (request.Password.Length < 12)
-        return BadRequest(new {message = "Das Passwort muss mindestens 12 Zeichen lang sein."});
+            // Passwortregeln: mindestens 12 Zeichen, höchstens 128, nicht identisch mit dem Username
+            if (request.Password.Length < 12)
+                return BadRequest(new {message = "Das Passwort muss mindestens 12 Zeichen lang sein."});
 
-    if (request.Password.Length > 128)
-        return BadRequest(new {message = "Das Passwort darf höchstens 128 Zeichen lang sein."});
+            if (request.Password.Length > 128)
+                return BadRequest(new {message = "Das Passwort darf höchstens 128 Zeichen lang sein."});
 
-    if (string.Equals(request.Password, request.Username, StringComparison.OrdinalIgnoreCase))
-        return BadRequest(new {message = "Das Passwort darf nicht dem Username entsprechen."});
+            if (string.Equals(request.Password, request.Username, StringComparison.OrdinalIgnoreCase))
+                return BadRequest(new {message = "Das Passwort darf nicht dem Username entsprechen."});
 
-    var result = await _authService.RegisterAsync(request.Username, request.Password, request.Email, PrivacyVersion);
+            var result = await _authService.RegisterAsync(request.Username, request.Password, request.Email, PrivacyVersion);
 
-    if (result.User == null)
-        return Conflict(new {message = result.Error});
+            if (result.User == null)
+                return Conflict(new {message = result.Error});
 
-    var token = _tokenGenerator.GenerateToken(result.User);
-    return Ok(new { token, result.User.Id, result.User.Username });
-}
+            var token = _tokenGenerator.GenerateToken(result.User);
+            return Ok(new { token, result.User.Id, result.User.Username });
+        }
 
         [HttpPost("change-password")]
         [Authorize]
@@ -132,13 +103,39 @@ public async Task<IActionResult> Register([FromBody] RegisterRequest request)
             if (request.NewPassword == request.CurrentPassword)
                 return BadRequest(new {message = "Das neue Passwort muss sich vom alten unterscheiden."});
 
-            var userId = User.GetUserId();
-            var ok = await _authService.ChangePasswordAsync(userId, request.CurrentPassword, request.NewPassword);
+            var ok = await _authService.ChangePasswordAsync(User.GetUserId(), request.CurrentPassword, request.NewPassword);
 
             if (!ok)
                 return Unauthorized(new {message = "Das aktuelle Passwort ist falsch."});
 
             return Ok(new {message = "Passwort wurde geändert."});
+        }
+
+        [HttpPost("change-email")]
+        [Authorize]
+        [EnableRateLimiting("LoginPolicy")]
+        public async Task<IActionResult> ChangeEmail([FromBody] ChangeEmailRequest request)
+        {
+            if (!IsValidEmail(request.NewEmail))
+                return BadRequest(new {message = "Bitte gib eine gültige E-Mail-Adresse an."});
+
+            if (string.IsNullOrWhiteSpace(request.CurrentPassword))
+                return BadRequest(new {message = "Bitte gib dein aktuelles Passwort ein."});
+
+            var error = await _authService.ChangeEmailAsync(User.GetUserId(), request.CurrentPassword, request.NewEmail);
+
+            if (error != null)
+                return BadRequest(new {message = error});
+
+            return Ok(new {message = "E-Mail-Adresse wurde gespeichert."});
+        }
+
+        [HttpGet("email")]
+        [Authorize]
+        public async Task<IActionResult> GetEmail()
+        {
+            var email = await _authService.GetEmailAsync(User.GetUserId());
+            return Ok(new {email});
         }
 
         [HttpPost("login")]
@@ -153,8 +150,45 @@ public async Task<IActionResult> Register([FromBody] RegisterRequest request)
             if (user == null)
                 return Unauthorized(new {message = "Username oder Passwort falsch."});
 
+            // Einmal-Passwort: nur eingeschränktes Token, und nur solange es gültig ist
+            if (user.MustChangePassword)
+            {
+                if (user.PasswordResetExpires == null || user.PasswordResetExpires < DateTime.UtcNow)
+                    return Unauthorized(new {message = "Das Einmal-Passwort ist abgelaufen. Bitte fordere ein neues an."});
+
+                var restrictedToken = _tokenGenerator.GenerateToken(user, restricted: true);
+                return Ok(new LoginResponse(restrictedToken, user.Id, user.Username, true));
+            }
+
             var token = _tokenGenerator.GenerateToken(user);
             return Ok(new LoginResponse(token, user.Id, user.Username));
+        }
+
+        // Antwort ist immer gleich, damit niemand herausfinden kann, welche Adressen registriert sind
+        [HttpPost("forgot-password")]
+        [EnableRateLimiting("LoginPolicy")]
+        public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request)
+        {
+            const string message = "Falls die Adresse bekannt ist, wurde eine E-Mail mit einem Einmal-Passwort verschickt.";
+
+            if (!IsValidEmail(request.Email))
+                return Ok(new {message});
+
+            var result = await _authService.CreateTemporaryPasswordAsync(request.Email);
+
+            if (result != null)
+            {
+                var (email, tempPassword) = result.Value;
+                var body =
+                    "Hallo,\n\n" +
+                    $"dein Einmal-Passwort lautet: {tempPassword}\n\n" +
+                    "Es ist 30 Minuten gültig. Nach dem Login musst du direkt ein neues Passwort festlegen.\n\n" +
+                    "Falls du das nicht angefordert hast, kannst du diese Mail ignorieren.";
+
+                await _mailService.SendAsync(email, "Dein Einmal-Passwort", body);
+            }
+
+            return Ok(new {message});
         }
     }
 }

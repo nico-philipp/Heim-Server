@@ -14,6 +14,7 @@
 namespace Schuldenbuch.Core.DTOs.AuthentificationDtos
 {
     public record LoginRegisterRequest(string Username, string Password);
+    public record LoginResponse(string Token, int UserId, string Username, bool MustChangePassword = false);
 	public record RegisterRequest(string Username, string Password, string Email, bool ConsentAccepted);
-    public record LoginResponse(string Token, int UserId, string Username);
+    
 }
