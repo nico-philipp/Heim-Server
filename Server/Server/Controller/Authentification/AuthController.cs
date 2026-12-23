@@ -88,29 +88,29 @@ namespace Server.Controller.Authentification
         }
 
         [HttpPost("change-password")]
-        [Authorize]
-        [EnableRateLimiting("LoginPolicy")]
-        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
-        {
-            if (string.IsNullOrWhiteSpace(request.CurrentPassword) || string.IsNullOrWhiteSpace(request.NewPassword))
-                return BadRequest(new {message = "Altes und neues Passwort dürfen nicht leer sein."});
+[Authorize]
+[EnableRateLimiting("LoginPolicy")]
+public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest request)
+{
+    if (string.IsNullOrWhiteSpace(request.CurrentPassword) || string.IsNullOrWhiteSpace(request.NewPassword))
+        return BadRequest(new {message = "Altes und neues Passwort dürfen nicht leer sein."});
 
-            if (request.NewPassword.Length < 12)
-                return BadRequest(new {message = "Das neue Passwort muss mindestens 12 Zeichen lang sein."});
+    if (request.NewPassword.Length < 12)
+        return BadRequest(new {message = "Das neue Passwort muss mindestens 12 Zeichen lang sein."});
 
-            if (request.NewPassword.Length > 128)
-                return BadRequest(new {message = "Das neue Passwort darf höchstens 128 Zeichen lang sein."});
+    if (request.NewPassword.Length > 128)
+        return BadRequest(new {message = "Das neue Passwort darf höchstens 128 Zeichen lang sein."});
 
-            if (request.NewPassword == request.CurrentPassword)
-                return BadRequest(new {message = "Das neue Passwort muss sich vom alten unterscheiden."});
+    if (request.NewPassword == request.CurrentPassword)
+        return BadRequest(new {message = "Das neue Passwort muss sich vom alten unterscheiden."});
 
-            var ok = await _authService.ChangePasswordAsync(User.GetUserId(), request.CurrentPassword, request.NewPassword);
+    var error = await _authService.ChangePasswordAsync(User.GetUserId(), request.CurrentPassword, request.NewPassword);
 
-            if (!ok)
-                return BadRequest(new {message = error});
+    if (error != null)
+        return BadRequest(new {message = error});
 
-            return Ok(new {message = "Passwort wurde geändert."});
-        }
+    return Ok(new {message = "Passwort wurde geändert."});
+}
 
         [HttpPost("change-email")]
         [Authorize]
