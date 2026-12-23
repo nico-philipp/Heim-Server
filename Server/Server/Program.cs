@@ -7,6 +7,7 @@ using Schuldenbuch.Core.Services;
 using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
+using Server.Services;
 
 
 var baseDir = AppDomain.CurrentDomain.BaseDirectory;
@@ -36,12 +37,12 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowPWA", policy =>
     {
         policy.WithOrigins(
-            "https://finanzen.pottanker.de", // Nur das ist wirklich nötig
+            "https://finanzen.pottanker.de",
             "https://www.finanzen.pottanker.de"
         )
         .AllowAnyMethod()
-        .AllowAnyHeader();
-        // .AllowCredentials() ist optional
+        .AllowAnyHeader()
+        .AllowCredentials(); // damit das Refresh-Cookie mitgeschickt wird
     });
 });
 
@@ -171,7 +172,9 @@ builder.Services.AddScoped<IDebtService, DebtService>();
 builder.Services.AddScoped<IFinanceService, FinanceService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
-builder.Services.AddScoped<IMailService, MailService>();
+builder.Services.AddSingleton<IMailService, MailService>();
+builder.Services.AddHostedService<Server.Services.KeepAliveService>();
+builder.Services.AddScoped<RefreshTokenService>();
 
 // ===== JWT AUTHENTICATION =====
 var jwtSecret = builder.Configuration["Jwt:Secret"];

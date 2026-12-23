@@ -17,6 +17,7 @@ namespace Server.Database
         public DbSet<DebtEntity> Debts { get; set; }
         public DbSet<UserEntity> Users { get; set; }
         public DbSet<FinanceEntryEntity> FinanceEntries { get; set; }
+        public DbSet<RefreshTokenEntity> RefreshTokens { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -49,6 +50,18 @@ namespace Server.Database
             modelBuilder.Entity<FinanceEntryEntity>()
                 .ToTable(t => t.HasCheckConstraint("CK_FinanceEntries_PaymentDay", "\"PaymentDay\" BETWEEN 1 AND 31"));
 
+            modelBuilder.Entity<RefreshTokenEntity>()
+    .ToTable("RefreshTokens", "public");
+
+            modelBuilder.Entity<RefreshTokenEntity>()
+                .HasIndex(r => r.TokenHash)
+                .IsUnique();
+
+            modelBuilder.Entity<RefreshTokenEntity>()
+                .HasOne<UserEntity>()
+                .WithMany()
+                .HasForeignKey(r => r.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
 
             // 3. Configure the relationships between entities
             // Configure the relationship between PersonEntity and UserEntity
@@ -58,8 +71,8 @@ namespace Server.Database
                 .HasForeignKey(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade); // Optional: Specify delete behavior
 
-// E-Mail eindeutig. Mehrere NULL-Werte sind in PostgreSQL erlaubt, Bestandsnutzer ohne Adresse bleiben möglich.
-modelBuilder.Entity<UserEntity>()
+            // E-Mail eindeutig. Mehrere NULL-Werte sind in PostgreSQL erlaubt, Bestandsnutzer ohne Adresse bleiben möglich.
+            modelBuilder.Entity<UserEntity>()
                 .HasIndex(u => u.Email)
                 .IsUnique();
 

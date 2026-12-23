@@ -43,8 +43,7 @@ namespace Schuldenbuch.Core.Services
 
             var token = new JwtSecurityToken(
                 claims: claims,
-                expires: restricted ? DateTime.UtcNow.AddMinutes(15) : DateTime.UtcNow.AddDays(7),
-                signingCredentials: creds
+                expires: DateTime.UtcNow.AddMinutes(15), signingCredentials: creds
             );
 
             return new JwtSecurityTokenHandler().WriteToken(token);
