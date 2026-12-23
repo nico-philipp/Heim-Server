@@ -166,6 +166,9 @@ namespace Server.Migrations
                     b.Property<DateTime?>("PasswordResetExpires")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("PreviousPasswordHash")
+                        .HasColumnType("text");
+
                     b.Property<string>("PrivacyVersion")
                         .HasColumnType("text");
 
