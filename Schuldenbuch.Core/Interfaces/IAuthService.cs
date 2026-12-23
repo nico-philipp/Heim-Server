@@ -12,6 +12,7 @@ namespace Schuldenbuch.Core.Interfaces
         Task<(string Email, string TempPassword)?> CreateTemporaryPasswordAsync(string username, string email);
         Task<string?> ChangeEmailAsync(int userId, string currentPassword, string newEmail);
         Task<string?> GetEmailAsync(int userId);
+        Task<string?> DeleteAccountAsync(int userId, string currentPassword);
         
     }
 }

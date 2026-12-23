@@ -178,5 +178,15 @@ namespace Server.Database
 {
     return await _context.Users.FirstOrDefaultAsync(x => x.Email == email);
 }
+
+        public async Task DeleteUserAsync(int id)
+{
+    var user = await _context.Users.FindAsync(id);
+    if (user != null)
+    {
+        _context.Users.Remove(user);
+        await _context.SaveChangesAsync();
+    }
+}
     }
 }

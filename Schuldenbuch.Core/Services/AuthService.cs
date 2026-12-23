@@ -130,5 +130,17 @@ namespace Schuldenbuch.Core.Services
             }
             return new string(chars);
         }
+
+        public async Task<string?> DeleteAccountAsync(int userId, string currentPassword)
+{
+    var user = await _db.GetUserByIdAsync(userId);
+    if (user == null) return "Benutzer nicht gefunden.";
+
+    if (_hasher.VerifyHashedPassword(user, user.PasswordHash, currentPassword) != PasswordVerificationResult.Success)
+        return "Das aktuelle Passwort ist falsch.";
+
+    await _db.DeleteUserAsync(userId);
+    return null;
+}
     }
 }

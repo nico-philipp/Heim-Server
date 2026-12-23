@@ -35,5 +35,6 @@ namespace Schuldenbuch.Core.Interfaces
         Task<FinanceEntryEntity?> GetOwnedFinanceEntryAsync(int id, int userId);
         Task DeleteFinanceEntryAsync(int id);
         Task AddUserAsync(UserEntity user);
+        Task DeleteUserAsync(int id);
     }
 }

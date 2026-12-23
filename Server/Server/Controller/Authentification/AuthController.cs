@@ -14,6 +14,11 @@ namespace Server.Controller.Authentification
         public string NewPassword { get; set; } = string.Empty;
     }
 
+    public class DeleteAccountRequest
+{
+    public string CurrentPassword { get; set; } = string.Empty;
+}
+
     public class ChangeEmailRequest
     {
         public string CurrentPassword { get; set; } = string.Empty;
@@ -51,6 +56,22 @@ namespace Server.Controller.Authentification
             !string.IsNullOrWhiteSpace(email)
             && email.Length <= 254
             && System.Net.Mail.MailAddress.TryCreate(email.Trim(), out _);
+
+        [HttpPost("delete-account")]
+[Authorize]
+[EnableRateLimiting("LoginPolicy")]
+public async Task<IActionResult> DeleteAccount([FromBody] DeleteAccountRequest request)
+{
+    if (string.IsNullOrWhiteSpace(request.CurrentPassword))
+        return BadRequest(new {message = "Bitte gib dein aktuelles Passwort ein."});
+
+    var error = await _authService.DeleteAccountAsync(User.GetUserId(), request.CurrentPassword);
+
+    if (error != null)
+        return BadRequest(new {message = error});
+
+    return Ok(new {message = "Dein Konto wurde gelöscht."});
+}
 
         [HttpPost("register")]
         [EnableRateLimiting("LoginPolicy")]
