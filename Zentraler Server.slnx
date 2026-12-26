@@ -5,5 +5,9 @@
   <Folder Name="/01_Schuldenbuch/">
     <Project Path="Schuldenbuch.Core/Schuldenbuch.Core.csproj" />
   </Folder>
+  <Folder Name="/02_Weather/">
+    <Project Path="Weather/Weather.csproj" Id="8200779c-3dc8-4a92-9f92-9c0b25242f93" />
+    <Project Path="Weather_Test_Console/Weather_Test_Console.csproj" Id="e22df51f-49ca-47bc-a6bd-c496e79f26e3" />
+  </Folder>
   <Project Path="Schuldenbuch.Tests/Schuldenbuch.Tests.csproj" />
 </Solution>
