@@ -143,7 +143,7 @@ namespace Server.Controller.Authentification
                 Response.Headers["Retry-After"] = seconds.ToString();
 
                 var text = $"Zu viele Fehlversuche. Dein Konto ist für {minutes} Minuten gesperrt.";
-                return StatusCode(429, new { message = text, detail = text });
+                return StatusCode(429, new { message = text, detail = text, locked = true });
             }
 
             if (user == null)
