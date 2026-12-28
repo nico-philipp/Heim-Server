@@ -25,5 +25,9 @@ public string? PreviousPasswordHash { get; set; }
         public string? PrivacyVersion { get; set; }
 
         public ICollection<PersonEntity> Persons { get; set; } = new List<PersonEntity>();
+
+        // Fehlgeschlagene Login-Versuche in Folge und Sperre bis (UTC)
+        public int FailedLoginCount { get; set; } = 0;
+        public DateTime? LockedUntil { get; set; }
     }
 }
