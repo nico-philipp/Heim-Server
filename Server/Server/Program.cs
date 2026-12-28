@@ -50,11 +50,12 @@ builder.Services.AddCors(options =>
     options.AddPolicy("AllowPWA", policy =>
     {
         policy.WithOrigins(
-                "https://finanzen.pottanker.de",
-                "https://www.finanzen.pottanker.de")
-            .AllowAnyMethod()
-            .AllowAnyHeader()
-            .AllowCredentials();
+        "https://finanzen.pottanker.de",
+        "https://www.finanzen.pottanker.de")
+    .AllowAnyMethod()
+    .AllowAnyHeader()
+    .WithExposedHeaders("Retry-After")
+    .AllowCredentials();
     });
 });
 
