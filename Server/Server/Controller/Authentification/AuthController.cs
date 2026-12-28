@@ -6,6 +6,8 @@ using Schuldenbuch.Core.Extensions;
 using Schuldenbuch.Core.Interfaces;
 using Schuldenbuch.Core.Services;
 using Server.Services;
+using Schuldenbuch.Core.Entities;
+using Schuldenbuch.Core.Exceptions;
 
 namespace Server.Controller.Authentification
 {
@@ -127,7 +129,22 @@ namespace Server.Controller.Authentification
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
                 return BadRequest(new { message = "Username und Passwort dürfen nicht leer sein." });
 
-            var user = await _authService.ValidateCredentialsAsync(request.Username, request.Password);
+            UserEntity? user;
+            try
+            {
+                user = await _authService.ValidateCredentialsAsync(request.Username, request.Password);
+            }
+            catch (AccountLockedException ex)
+            {
+                var remaining = ex.LockedUntil - DateTime.UtcNow;
+                var seconds = Math.Max(1, (int)Math.Ceiling(remaining.TotalSeconds));
+                var minutes = Math.Max(1, (int)Math.Ceiling(remaining.TotalMinutes));
+
+                Response.Headers["Retry-After"] = seconds.ToString();
+
+                var text = $"Zu viele Fehlversuche. Dein Konto ist für {minutes} Minuten gesperrt.";
+                return StatusCode(429, new { message = text, detail = text });
+            }
 
             if (user == null)
                 return Unauthorized(new { message = "Username oder Passwort falsch." });

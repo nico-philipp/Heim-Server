@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Schuldenbuch.Core.Entities;
 using Schuldenbuch.Core.Interfaces;
 using System.Security.Cryptography;
+using Schuldenbuch.Core.Exceptions;
 
 namespace Schuldenbuch.Core.Services
 {
@@ -46,32 +47,36 @@ public async Task<UserEntity?> ValidateCredentialsAsync(string username, string 
     var user = await _db.GetUserByUsernameAsync(username);
     if (user == null) { return null; }
 
-    // Gesperrtes Konto: das Passwort wird gar nicht erst geprüft
-    if (user.LockedUntil.HasValue && user.LockedUntil.Value > DateTime.UtcNow)
-        return null;
+            // Gesperrtes Konto: Passwort wird nicht geprüft, Sperre wird gemeldet
+            if (user.LockedUntil.HasValue && user.LockedUntil.Value > DateTime.UtcNow)
+                throw new AccountLockedException(user.LockedUntil.Value);
 
-    var result = _hasher.VerifyHashedPassword(user, user.PasswordHash, password);
+            var result = _hasher.VerifyHashedPassword(user, user.PasswordHash, password);
 
-    if (result == PasswordVerificationResult.Success)
-    {
-        if (user.FailedLoginCount != 0 || user.LockedUntil != null)
-        {
-            user.FailedLoginCount = 0;
-            user.LockedUntil = null;
+            if (result == PasswordVerificationResult.Success)
+            {
+                if (user.FailedLoginCount != 0 || user.LockedUntil != null)
+                {
+                    user.FailedLoginCount = 0;
+                    user.LockedUntil = null;
+                    await _db.UpdateUserAsync(user);
+                }
+                return user;
+            }
+
+            user.FailedLoginCount++;
+            if (user.FailedLoginCount >= MaxFailedLogins)
+            {
+                user.FailedLoginCount = 0;
+                user.LockedUntil = DateTime.UtcNow.Add(LockoutDuration);
+                await _db.UpdateUserAsync(user);
+                // Der fünfte Fehlversuch meldet die Sperre gleich mit
+                throw new AccountLockedException(user.LockedUntil.Value);
+            }
+
             await _db.UpdateUserAsync(user);
+            return null;
         }
-        return user;
-    }
-
-    user.FailedLoginCount++;
-    if (user.FailedLoginCount >= MaxFailedLogins)
-    {
-        user.FailedLoginCount = 0;
-        user.LockedUntil = DateTime.UtcNow.Add(LockoutDuration);
-    }
-    await _db.UpdateUserAsync(user);
-    return null;
-}
 
         public async Task<string?> ChangeEmailAsync(int userId, string currentPassword, string newEmail)
         {
