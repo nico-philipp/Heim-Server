@@ -223,6 +223,7 @@ builder.Services.AddAuthentication(options =>
 });
 
 builder.Services.AddAuthorization();
+builder.Services.AddAntiforgery();
 
 // =====================================================================
 // 7. APP AUFBAUEN
