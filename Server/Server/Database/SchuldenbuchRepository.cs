@@ -159,6 +159,8 @@ namespace Server.Database
         existing.Email = user.Email;
         existing.MustChangePassword = user.MustChangePassword;
         existing.PasswordResetExpires = user.PasswordResetExpires;
+        existing.FailedLoginCount = user.FailedLoginCount;
+        existing.LockedUntil = user.LockedUntil;
         await _context.SaveChangesAsync();
     }
 }
