@@ -38,14 +38,40 @@ namespace Schuldenbuch.Core.Services
             return new RegisterResult(user, null);
         }
 
-        public async Task<UserEntity?> ValidateCredentialsAsync(string username, string password)
-        {
-            var user = await _db.GetUserByUsernameAsync(username);
-            if (user == null) { return null; }
+        private const int MaxFailedLogins = 5;
+        private static readonly TimeSpan LockoutDuration = TimeSpan.FromMinutes(15);
 
-            var result = _hasher.VerifyHashedPassword(user, user.PasswordHash, password);
-            return result == PasswordVerificationResult.Success ? user : null;
+public async Task<UserEntity?> ValidateCredentialsAsync(string username, string password)
+{
+    var user = await _db.GetUserByUsernameAsync(username);
+    if (user == null) { return null; }
+
+    // Gesperrtes Konto: das Passwort wird gar nicht erst geprüft
+    if (user.LockedUntil.HasValue && user.LockedUntil.Value > DateTime.UtcNow)
+        return null;
+
+    var result = _hasher.VerifyHashedPassword(user, user.PasswordHash, password);
+
+    if (result == PasswordVerificationResult.Success)
+    {
+        if (user.FailedLoginCount != 0 || user.LockedUntil != null)
+        {
+            user.FailedLoginCount = 0;
+            user.LockedUntil = null;
+            await _db.UpdateUserAsync(user);
         }
+        return user;
+    }
+
+    user.FailedLoginCount++;
+    if (user.FailedLoginCount >= MaxFailedLogins)
+    {
+        user.FailedLoginCount = 0;
+        user.LockedUntil = DateTime.UtcNow.Add(LockoutDuration);
+    }
+    await _db.UpdateUserAsync(user);
+    return null;
+}
 
         public async Task<string?> ChangeEmailAsync(int userId, string currentPassword, string newEmail)
         {
