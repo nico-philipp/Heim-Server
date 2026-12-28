@@ -222,6 +222,7 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
+builder.Services.AddControllers();
 builder.Services.AddAuthorization();
 builder.Services.AddAntiforgery();
 
