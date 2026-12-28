@@ -1,5 +1,8 @@
-﻿using Weather;
+﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http;
 using Weather.Dtos;
+using Weather.Services;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace Weather_Test_Console
 {
@@ -7,30 +10,23 @@ namespace Weather_Test_Console
     {
         static void Main(string[] args)
         {
-            OpenMeteoClient client = new OpenMeteoClient(new HttpClient());
+            var services = new ServiceCollection();
+            services.AddMemoryCache();
+            services.AddHttpClient();
+            services.AddSingleton<FetchForecastService>();
+            using var provider = services.BuildServiceProvider();
+
+            var client = provider.GetRequiredService<FetchForecastService>();
 
             double latitude = 51.50; // Example latitude (e.g., Berlin)
             double longitude = 7.09; // Example longitude (e.g., Berlin)
-            OpenMeteoDto forecast = null;
+            CachedWeatherDto forecast = null;
 
-            CachedWeather? cached = null;
-
-            if (cached is not null
-                && latitude == cached.Latitude
-                && longitude == cached.Longitude
-                && DateTimeOffset.UtcNow - cached.CachedAt < TimeSpan.FromMinutes(30))
-            {
-                Console.WriteLine("Using cached weather data.");
-                forecast = cached.Data;
-            }
-            else
-            {
-                Console.WriteLine("Fetching new weather data.");
-                forecast = client.FetchForecastAsync(latitude, longitude).Result;
-                cached = new CachedWeather(forecast, latitude, longitude, DateTimeOffset.UtcNow);
-            }
+          
+            forecast = client.FetchAndCacheForecastAsync(latitude, longitude).Result;
+               
             
-            var current = forecast.Current;
+            var current = forecast.Data.Current;
             if (current is not null)
             {
                 Console.WriteLine($"Time: {current.Time:HH:mm} |Current Temperature: {current.Temperature2m} °C | Relative Humidity: {current.RelativeHumidity2m}% | WeatherCode: {current.WeatherCode} | Apparent Temperature: {current.ApparentTemperature} °C | Precipitation: {current.Precipation} mm");
@@ -40,7 +36,7 @@ namespace Weather_Test_Console
                 Console.WriteLine("Current weather data is not available.");
             }
 
-            var daily = forecast.Daily;
+            var daily = forecast.Data.Daily;
             if(daily is not null)
             {
                 for (int i = 0; i < daily.Time.Length; i++)
@@ -53,7 +49,7 @@ namespace Weather_Test_Console
                 Console.WriteLine("Daily weather data is not available.");
             }
 
-            var hourly = forecast.Hourly;
+            var hourly = forecast.Data.Hourly;
             if(hourly is not null)
             {
                 for (int i = 0; i < 24; i++)

@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Schuldenbuch.Core\Schuldenbuch.Core.csproj" />
+    <ProjectReference Include="..\..\Weather\Weather.csproj" />
   </ItemGroup>
 
   <ItemGroup>

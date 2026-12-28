@@ -14,7 +14,7 @@ namespace Weather.Dtos
     /// <summary>
     /// /////////////////////////////////////////
     /// </summary>
-    public sealed record CachedWeather(
+    public sealed record CachedWeatherDto(
         OpenMeteoDto Data,
         double Latitude,
         double Longitude,

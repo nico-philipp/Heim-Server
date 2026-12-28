@@ -4,55 +4,65 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Schuldenbuch.Core.Interfaces;
 using Schuldenbuch.Core.Services;
+using Server.Services;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
-using Server.Services;
+using Weather.Services;
 
+// =====================================================================
+// 0. VORAB: Datenordner anlegen
+// Hier liegen Laufzeitdaten wie keepalive.txt. Der Ordner liegt neben der Anwendung.
+// =====================================================================
+var contentRoot = AppContext.BaseDirectory;
+var dataFolder = Path.Combine(contentRoot, "Data");
 
-var baseDir = AppDomain.CurrentDomain.BaseDirectory;
-var dataFolder = Path.Combine(baseDir, "Data");
-
-// 1. Prüfen, ob der Ordner da ist, wenn nicht: Anlegen
-if (!Directory.Exists(dataFolder))
+try
 {
-    try
-    {
-        Directory.CreateDirectory(dataFolder);
-        Console.WriteLine("Ordner erfolgreich erstellt unter: " + dataFolder);
-    }
-    catch (Exception ex)
-    {
-        Console.WriteLine("KRITISCH: Konnte Ordner nicht erstellen! Fehler: " + ex.Message);
-        // Hier siehst du sofort, ob es an Rechten liegt (z.B. UnauthorizedAccessException)
-    }
+    Directory.CreateDirectory(dataFolder);
 }
-
+catch (Exception ex)
+{
+    // Meist ein Rechteproblem (UnauthorizedAccessException)
+    Console.WriteLine("KRITISCH: Konnte Datenordner nicht erstellen: " + ex.Message);
+}
 
 var builder = WebApplication.CreateBuilder(args);
 
+// =====================================================================
+// 1. KESTREL (Netzwerk)
+// Port 5150 im Development, sonst 5149. Der Cloudflare-Tunnel verbindet sich mit diesem Port.
+// =====================================================================
+builder.WebHost.ConfigureKestrel(options =>
+{
+    var port = builder.Environment.EnvironmentName == "Development" ? 5150 : 5149;
+    options.ListenAnyIP(port);
+});
 
+// =====================================================================
+// 2. CORS
+// Erlaubt nur die Frontend-Domain. AllowCredentials ist nötig, damit das Refresh-Cookie
+// bei Anfragen mitgeschickt wird.
+// =====================================================================
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowPWA", policy =>
     {
         policy.WithOrigins(
-            "https://finanzen.pottanker.de",
-            "https://www.finanzen.pottanker.de"
-        )
-        .AllowAnyMethod()
-        .AllowAnyHeader()
-        .AllowCredentials(); // damit das Refresh-Cookie mitgeschickt wird
+                "https://finanzen.pottanker.de",
+                "https://www.finanzen.pottanker.de")
+            .AllowAnyMethod()
+            .AllowAnyHeader()
+            .AllowCredentials();
     });
 });
 
-builder.Services.AddControllers(); // Füge die Controller-Services hinzu
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
-
-// Client-IP für das Rate-Limit. Der CF-Connecting-IP-Header wird nur akzeptiert,
-// wenn die Verbindung vom lokalen cloudflared kommt (Loopback). Direkte Verbindungen
-// von außen könnten den Header sonst frei fälschen.
+// =====================================================================
+// 3. RATE-LIMIT
+// Begrenzt Anfragen pro IP. Die echte IP kommt aus dem Header CF-Connecting-IP,
+// der aber nur bei Verbindungen vom lokalen cloudflared akzeptiert wird.
+// =====================================================================
 static string GetClientIp(HttpContext context)
 {
     var remote = context.Connection.RemoteIpAddress;
@@ -68,9 +78,11 @@ static string GetClientIp(HttpContext context)
 
 builder.Services.AddRateLimiter(options =>
 {
+    options.RejectionStatusCode = 429;
+
+    // Antwort bei abgelehnter Anfrage (mit Wartezeit, falls bekannt)
     options.OnRejected = async (context, cancellationToken) =>
     {
-        context.HttpContext.Response.StatusCode = 429;
         context.HttpContext.Response.ContentType = "application/json";
 
         int? retrySeconds = null;
@@ -90,101 +102,74 @@ builder.Services.AddRateLimiter(options =>
         await context.HttpContext.Response.WriteAsync(body, cancellationToken);
     };
 
-    // Globaler Limiter für alle Endpoints, partitioniert nach IP (via Cloudflare-Header)
+    // Globales Limit für alle Endpunkte: 100 Anfragen pro Minute und IP
     options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-    {
-        var ip = GetClientIp(context);
-
-        return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+        RateLimitPartition.GetFixedWindowLimiter(GetClientIp(context), _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 100,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
-        });
-    });
+        }));
 
-    // Strikte Policy speziell für Login
+    // Strenges Limit für Login, Registrierung, Passwort-Endpunkte: 5 Anfragen pro Minute und IP
     options.AddPolicy("LoginPolicy", context =>
-    {
-        var ip = GetClientIp(context);
-
-        return RateLimitPartition.GetFixedWindowLimiter(ip, _ => new FixedWindowRateLimiterOptions
+        RateLimitPartition.GetFixedWindowLimiter(GetClientIp(context), _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 5,
             Window = TimeSpan.FromMinutes(1),
             QueueLimit = 0
-        });
-    });
-
-    options.RejectionStatusCode = 429;
+        }));
 });
 
-builder.WebHost.ConfigureKestrel(options =>
-{
-    var port = builder.Environment.EnvironmentName == "Development" ? 5150 : 5149;
-    options.ListenAnyIP(port); // HTTP
-  //
-  //options.ListenAnyIP(7033, listenOptions =>
-  //  {
-  //      listenOptions.UseHttps(); // HTTPS
-  //  });
-});
+// =====================================================================
+// 4. DATENBANK
+// PostgreSQL, Verbindung aus appsettings (DefaultConnection).
+// Der DbContext ist Transient, damit jede Anfrage eine eigene Instanz bekommt.
+// =====================================================================
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection fehlt in appsettings.");
 
-// Add services to the container.
-builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents();
+connectionString = connectionString.Replace("{ContentRoot}", contentRoot);
 
-// Der ContentRootPath ist der Ordner, von dem aus die Anwendung läuft. Das ist wichtig, damit wir wissen, wo die appsettings.json liegt.
-string contenRoot = builder.Environment.ContentRootPath;
-
-// Hier bauen wir den Pfad zur Datenbank zusammen. Das ist wichtig, damit die Anwendung weiß, wo sie die Datenbank findet. In diesem Fall liegt sie im "Data"-Ordner, der im ContentRoot liegt.
-string dbFolder = Path.Combine(contenRoot, "Data");
-string dbPath = Path.Combine(dbFolder, "heimserver.db");
-
-if(!Directory.Exists(dbFolder))
-{
-    Directory.CreateDirectory(dbFolder);
-}
-
-
-
-// 1. Connection String aus der appsettings.json laden
-var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-
-if (connectionString.Contains("{ContentRoot}"))
-{
-    connectionString = connectionString.Replace("{ContentRoot}", contenRoot);
-}
-
-// 2. Den DbContext mit dem Pfad füttern
 builder.Services.AddDbContext<Server.Database.SchuldenbuchContext>(options =>
     options.UseNpgsql(connectionString), ServiceLifetime.Transient);
-    //options.UseSqlite($"Data Source={dbPath}"), ServiceLifetime.Transient);
 
-builder.Services.AddScoped<Schuldenbuch.Core.Interfaces.ISchuldenbuchDatabase, Server.Database.SchuldenbuchRepository>(); // DI für die Datenbank-Repository-Klasse
+builder.Services.AddScoped<ISchuldenbuchDatabase, Server.Database.SchuldenbuchRepository>();
 
+// =====================================================================
+// 5. DIENSTE (Dependency Injection)
+// =====================================================================
 
-
-
+// Fachlogik: Personen, Schulden, Finanzen, Konto
 builder.Services.AddScoped<IPersonService, PersonService>();
-
 builder.Services.AddScoped<IDebtService, DebtService>();
 builder.Services.AddScoped<IFinanceService, FinanceService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
-builder.Services.AddSingleton<IMailService, MailService>();
-builder.Services.AddHostedService<Server.Services.KeepAliveService>();
 builder.Services.AddScoped<RefreshTokenService>();
 
-// ===== JWT AUTHENTICATION =====
-var jwtSecret = builder.Configuration["Jwt:Secret"];
+// Mail-Versand (Einmal-Passwort, Keepalive)
+builder.Services.AddSingleton<IMailService, MailService>();
 
-if (string.IsNullOrEmpty(jwtSecret))
-{
-    throw new InvalidOperationException("Jwt:Secret fehlt in appsettings.json!");
-}
+// Hintergrunddienst: schickt alle 60 Tage die Keepalive-Mail für den Brevo-Schlüssel
+builder.Services.AddHostedService<KeepAliveService>();
 
-var key = Encoding.UTF8.GetBytes(jwtSecret);
+// Wetter-Dienst inkl. Cache und HTTP-Client
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient();
+builder.Services.AddSingleton<FetchForecastService>();
+
+// =====================================================================
+// 6. AUTHENTIFIZIERUNG (JWT)
+// Access-Tokens sind 15 Minuten gültig. Bei jeder Anfrage wird geprüft:
+// - Passt die Versionsnummer (tv) noch? Sonst wurde das Passwort geändert.
+// - Existiert der Benutzer noch?
+// - Ist ein eingeschränktes Token (Einmal-Passwort) nur für die Passwortänderung benutzt?
+// =====================================================================
+var jwtSecret = builder.Configuration["Jwt:Secret"]
+    ?? throw new InvalidOperationException("Jwt:Secret fehlt in appsettings.");
+
+var signingKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret));
 
 builder.Services.AddAuthentication(options =>
 {
@@ -196,7 +181,7 @@ builder.Services.AddAuthentication(options =>
     options.TokenValidationParameters = new TokenValidationParameters
     {
         ValidateIssuerSigningKey = true,
-        IssuerSigningKey = new SymmetricSecurityKey(key),
+        IssuerSigningKey = signingKey,
         ValidateIssuer = false,
         ValidateAudience = false,
         ValidateLifetime = true,
@@ -207,15 +192,16 @@ builder.Services.AddAuthentication(options =>
     {
         OnTokenValidated = async context =>
         {
-            // Eingeschränktes Token (Einmal-Passwort): nur die Passwortänderung ist erlaubt
-var scope = context.Principal?.FindFirst("scope")?.Value;
-if (scope == "pwchange" &&
-    !context.HttpContext.Request.Path.Equals("/api/Auth/change-password", StringComparison.OrdinalIgnoreCase))
-{
-    context.Fail("Passwortänderung erforderlich.");
-    return;
-}
-            var userIdClaim = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            // Eingeschränktes Token: nur die Passwortänderung ist erlaubt
+            var scope = context.Principal?.FindFirst("scope")?.Value;
+            if (scope == "pwchange" &&
+                !context.HttpContext.Request.Path.Equals("/api/Auth/change-password", StringComparison.OrdinalIgnoreCase))
+            {
+                context.Fail("Passwortänderung erforderlich.");
+                return;
+            }
+
+            var userIdClaim = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             var versionClaim = context.Principal?.FindFirst("tv")?.Value;
 
             if (!int.TryParse(userIdClaim, out var userId) || versionClaim == null)
@@ -227,7 +213,7 @@ if (scope == "pwchange" &&
             var db = context.HttpContext.RequestServices.GetRequiredService<Server.Database.SchuldenbuchContext>();
             var user = await db.Users.FindAsync(userId);
 
-            // Ungültig, wenn der User nicht mehr existiert oder die Versionsnummer nicht mehr passt
+            // Ungültig, wenn der Benutzer nicht mehr existiert oder die Versionsnummer nicht mehr passt
             if (user == null || user.TokenVersion.ToString() != versionClaim)
             {
                 context.Fail("Token wurde widerrufen.");
@@ -238,36 +224,42 @@ if (scope == "pwchange" &&
 
 builder.Services.AddAuthorization();
 
+// =====================================================================
+// 7. APP AUFBAUEN
+// Die Reihenfolge der Middleware ist wichtig. Sie wird von oben nach unten ausgeführt.
+// =====================================================================
 var app = builder.Build();
 
-// 1. Basis-Sicherheits- & Fehler-Handling
+// 7.1 Fehlerbehandlung (nur außerhalb von Development)
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
     app.UseHsts();
 }
 
-
-//app.UseHttpsRedirection();
+// 7.2 Statische Dateien und Antiforgery
 app.UseAntiforgery();
 app.MapStaticAssets();
 
-// 2. Swagger (Nur im Dev-Modus)
+// 7.3 Swagger nur in Development
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
-// 3. CORS (MUSS zwingend vor dem Routing und den Controllern kommen!)
+// 7.4 CORS, dann Authentifizierung, dann Autorisierung
+// CORS muss vor Authentifizierung und Controllern stehen.
 app.UseCors("AllowPWA");
 app.UseAuthentication();
 app.UseAuthorization();
 
+// 7.5 Fehlerseite für unbekannte Routen
+// Muss hinter der Authentifizierung stehen, sonst wird 401 zu 404.
 app.UseStatusCodePagesWithReExecute("/not-found");
 
-app.UseRateLimiter();  
-// 5. API-Controller (Aus der IF-Bedingung befreit, damit sie immer greifen)
+// 7.6 Rate-Limit und Controller
+app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();
