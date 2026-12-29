@@ -148,6 +148,8 @@ builder.Services.AddScoped<IFinanceService, FinanceService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
 builder.Services.AddScoped<RefreshTokenService>();
+builder.Services.AddScoped<IExpenseRepository, Server.Database.ExpenseRepository>();
+builder.Services.AddScoped<IExpenseService, ExpenseService>();
 
 // Mail-Versand (Einmal-Passwort, Keepalive)
 builder.Services.AddSingleton<IMailService, MailService>();

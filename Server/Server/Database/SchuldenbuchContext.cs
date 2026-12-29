@@ -18,6 +18,7 @@ namespace Server.Database
         public DbSet<UserEntity> Users { get; set; }
         public DbSet<FinanceEntryEntity> FinanceEntries { get; set; }
         public DbSet<RefreshTokenEntity> RefreshTokens { get; set; }
+        public DbSet<ExpenseEntity> Expenses => Set<ExpenseEntity>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
