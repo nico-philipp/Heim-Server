@@ -51,6 +51,21 @@ namespace Server.Database
             modelBuilder.Entity<FinanceEntryEntity>()
                 .ToTable(t => t.HasCheckConstraint("CK_FinanceEntries_PaymentDay", "\"PaymentDay\" BETWEEN 1 AND 31"));
 
+modelBuilder.Entity<ExpenseEntity>()
+    .ToTable("Expenses", "public");
+
+// Geldbetrag mit 2 Nachkommastellen, wie bei den Finanzen
+modelBuilder.Entity<ExpenseEntity>()
+    .Property(e => e.Amount)
+    .HasPrecision(18, 2);
+
+// Beziehung zum Benutzer, beim Löschen des Kontos werden die Einträge mitgelöscht
+modelBuilder.Entity<ExpenseEntity>()
+    .HasOne(e => e.User)
+    .WithMany()
+    .HasForeignKey(e => e.UserId)
+    .OnDelete(DeleteBehavior.Cascade);
+
             modelBuilder.Entity<RefreshTokenEntity>()
     .ToTable("RefreshTokens", "public");
 
