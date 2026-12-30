@@ -54,6 +54,37 @@ namespace Server.Migrations
                     b.ToTable("Debts", "public");
                 });
 
+            modelBuilder.Entity("Schuldenbuch.Core.Entities.ExpenseEntity", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Location")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("Expenses", "public");
+                });
+
             modelBuilder.Entity("Schuldenbuch.Core.Entities.FinanceEntryEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -242,6 +273,17 @@ namespace Server.Migrations
                         .IsRequired();
 
                     b.Navigation("Person");
+                });
+
+            modelBuilder.Entity("Schuldenbuch.Core.Entities.ExpenseEntity", b =>
+                {
+                    b.HasOne("Schuldenbuch.Core.Entities.UserEntity", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Schuldenbuch.Core.Entities.FinanceEntryEntity", b =>
