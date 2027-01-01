@@ -10,6 +10,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using Weather.Services;
+using Weather.Interfaces;
 
 // =====================================================================
 // 0. VORAB: Datenordner anlegen
@@ -160,7 +161,7 @@ builder.Services.AddHostedService<KeepAliveService>();
 // Wetter-Dienst inkl. Cache und HTTP-Client
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpClient();
-builder.Services.AddSingleton<FetchForecastService>();
+builder.Services.AddSingleton<IFetchForecastService, FetchForecastService>();
 
 // =====================================================================
 // 6. AUTHENTIFIZIERUNG (JWT)

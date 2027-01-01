@@ -1,23 +1,26 @@
 ﻿using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using System.Globalization;
 using Weather.Dtos;
+using Weather.Interfaces;
 
 
 namespace Weather.Services
 {
-    public class FetchForecastService
+    public class FetchForecastService : IFetchForecastService
     {
         private readonly IHttpClientFactory _httpFactory;
         private readonly IMemoryCache _Icache;
-        private List<CachedWeatherDto> _cache = new List<CachedWeatherDto>();
+        private readonly ILogger _logger;
 
-        public FetchForecastService(IHttpClientFactory httpFactory, IMemoryCache icache)
+        public FetchForecastService(IHttpClientFactory httpFactory, IMemoryCache icache, ILogger logger)
         {
             _httpFactory = httpFactory;
             _Icache = icache;
+            _logger = logger;
         }
 
-        internal async Task<string> FetchRawJsonAsync(double latitude, double longitude, CancellationToken cancellationToken = default)
+        private async Task<string> FetchRawJsonAsync(double latitude, double longitude, CancellationToken cancellationToken = default)
         {
             var lat = latitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
             var lon = longitude.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -29,7 +32,7 @@ namespace Weather.Services
             return await response.Content.ReadAsStringAsync(cancellationToken);
         }
 
-        internal async Task<OpenMeteoDto> FetchForecastAsync(double latitude, double longitude, CancellationToken cancellationToken = default)
+        private async Task<OpenMeteoDto> FetchForecastAsync(double latitude, double longitude, CancellationToken cancellationToken = default)
         {
             var json = await FetchRawJsonAsync(latitude, longitude, cancellationToken);
             var forecast = System.Text.Json.JsonSerializer.Deserialize<OpenMeteoDto>(json);
@@ -46,14 +49,18 @@ namespace Weather.Services
             double longitude,
             CancellationToken cancellationToken = default)
         {
-            var lat = latitude.ToString(CultureInfo.InvariantCulture);
-            var lon = longitude.ToString(CultureInfo.InvariantCulture);
+            var lat = latitude.ToString("F2", CultureInfo.InvariantCulture);
+            var lon = longitude.ToString("F2", CultureInfo.InvariantCulture);
             var cacheKey = $"forecast:{lat}:{lon}";
 
             if (_Icache.TryGetValue(cacheKey, out CachedWeatherDto? cached) && cached is not null)
             {
+                _logger.LogInformation("Weather cache HIT for {CacheKey}", cacheKey);
                 return cached;
             }
+
+            _logger.LogInformation("Weather cache MISS for {CacheKey}, fetching from Open-Meteo", cacheKey);
+
 
             var forecast = await FetchForecastAsync(latitude, longitude, cancellationToken);
             cached = new CachedWeatherDto(forecast, latitude, longitude, DateTimeOffset.UtcNow);
