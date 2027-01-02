@@ -10,13 +10,13 @@ namespace Weather.Services
     public class FetchForecastService : IFetchForecastService
     {
         private readonly IHttpClientFactory _httpFactory;
-        private readonly IMemoryCache _Icache;
+        private readonly IMemoryCache _cache;
         private readonly ILogger _logger;
 
         public FetchForecastService(IHttpClientFactory httpFactory, IMemoryCache icache, ILogger logger)
         {
             _httpFactory = httpFactory;
-            _Icache = icache;
+            _cache = icache;
             _logger = logger;
         }
 
@@ -53,7 +53,7 @@ namespace Weather.Services
             var lon = longitude.ToString("F2", CultureInfo.InvariantCulture);
             var cacheKey = $"forecast:{lat}:{lon}";
 
-            if (_Icache.TryGetValue(cacheKey, out CachedWeatherDto? cached) && cached is not null)
+            if (_cache.TryGetValue(cacheKey, out CachedWeatherDto? cached) && cached is not null)
             {
                 _logger.LogInformation("Weather cache HIT for {CacheKey}", cacheKey);
                 return cached;
@@ -65,7 +65,7 @@ namespace Weather.Services
             var forecast = await FetchForecastAsync(latitude, longitude, cancellationToken);
             cached = new CachedWeatherDto(forecast, latitude, longitude, DateTimeOffset.UtcNow);
 
-            _Icache.Set(cacheKey, cached, TimeSpan.FromMinutes(15));
+            _cache.Set(cacheKey, cached, TimeSpan.FromMinutes(15));
             return cached;
         }
     }
