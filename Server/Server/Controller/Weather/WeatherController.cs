@@ -5,7 +5,7 @@ namespace Server.Controller.Weather
 {
     
     [ApiController]
-    [Route("api/Weather/[controller]")] 
+    [Route("api/[controller]")] 
 
 
 

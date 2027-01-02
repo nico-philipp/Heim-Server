@@ -52,7 +52,9 @@ builder.Services.AddCors(options =>
     {
         policy.WithOrigins(
         "https://finanzen.pottanker.de",
-        "https://www.finanzen.pottanker.de")
+        "https://www.finanzen.pottanker.de",
+        "https://weather.pottanker.de",
+        "https://www.weather.pottanker.de")
     .AllowAnyMethod()
     .AllowAnyHeader()
     .WithExposedHeaders("Retry-After")
