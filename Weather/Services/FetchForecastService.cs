@@ -11,9 +11,9 @@ namespace Weather.Services
     {
         private readonly IHttpClientFactory _httpFactory;
         private readonly IMemoryCache _cache;
-        private readonly ILogger _logger;
+        private readonly ILogger<FetchForecastService> _logger;
 
-        public FetchForecastService(IHttpClientFactory httpFactory, IMemoryCache icache, ILogger logger)
+        public FetchForecastService(IHttpClientFactory httpFactory, IMemoryCache icache, ILogger<FetchForecastService> logger)
         {
             _httpFactory = httpFactory;
             _cache = icache;

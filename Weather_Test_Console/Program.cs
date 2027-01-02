@@ -18,8 +18,8 @@ namespace Weather_Test_Console
 
             var client = provider.GetRequiredService<FetchForecastService>();
 
-            double latitude = 51.50; // Example latitude (e.g., Berlin)
-            double longitude = 7.09; // Example longitude (e.g., Berlin)
+            double latitude = 51.2559; // Example latitude (e.g., Berlin)
+            double longitude = 7.0961; // Example longitude (e.g., Berlin)
             CachedWeatherDto forecast = null;
 
           
